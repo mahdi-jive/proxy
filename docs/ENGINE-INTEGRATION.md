@@ -16,7 +16,7 @@ The former `singbox-android/libbox` distribution was archived on 2026-12-20; use
 
 ## Licensing and size
 
-The libbox distribution is GPL-3.0. Before shipping an APK containing it:
+The libbox distribution is GPL-3.0. This repository now includes a GPL-3.0 `LICENSE` and `THIRD_PARTY_NOTICES.md`. Before distributing a release:
 
 - License the combined application in a GPL-3.0-compatible way.
 - Include the required license and third-party notices.
@@ -28,11 +28,11 @@ The current debug APK does not contain libbox yet. This decision document record
 
 ## Android integration sequence
 
-1. Add the pinned AAR dependency and verify its checksum.
-2. Add a dedicated `VpnService` with foreground notification and the Android VPN consent flow (`VpnService.prepare`).
-3. Implement the libbox platform interface for TUN creation, network-interface discovery, socket protection, and lifecycle callbacks.
-4. Initialize libbox once per process and start/stop its command server safely.
-5. Convert supported share-link formats into sing-box outbound JSON. The first adapter now exists at `app/src/main/java/app/freeroute/SingBoxConfigBuilder.kt`; it currently handles:
+1. [x] Add the pinned AAR dependency and use the upstream JitPack checksum verification.
+2. [x] Add a dedicated `VpnService` with foreground notification and the Android VPN consent flow (`VpnService.prepare`).
+3. [x] Implement the initial libbox platform interface for TUN creation, interface enumeration and socket protection. Advanced optional platform features are intentionally disabled.
+4. [x] Initialize libbox once per process and start/stop its command server.
+5. Convert supported share-link formats into sing-box outbound JSON. The adapter at `app/src/main/java/app/freeroute/SingBoxConfigBuilder.kt` currently handles:
    - VLESS (including TLS/REALITY and supported transports)
    - VMess
    - Trojan
@@ -41,7 +41,9 @@ The current debug APK does not contain libbox yet. This decision document record
    - TUIC
    - Initial transport coverage: TCP, WebSocket, gRPC and HTTPUpgrade. HTTP/2 transports and Shadowsocks plugins are explicitly rejected for now. This adapter still needs validation against the exact 1.14.10 engine schema before it can be used to start a tunnel.
 6. Reject unsupported or malformed fields explicitly; never silently drop security-critical parameters. Unit tests cover the six protocol families and representative rejection cases.
-7. Emit UI events only from actual engine state and test the tunnel on physical devices.
+7. [x] Emit connection lifecycle events from the VPN service. `CONNECTED` currently means libbox accepted and started the TUN service; it is not a reachability guarantee for a public endpoint.
+8. [ ] Validate all generated configs against libbox 1.14.10 and expand transport coverage.
+9. [ ] Run real-device tests for routing, DNS, IPv4/IPv6, network handoff, process recreation and leak prevention.
 
 ## Test requirements
 
