@@ -34,7 +34,8 @@ jobs:
           for CLASS in Libbox PlatformInterface CommandServer CommandServerHandler SetupOptions OverrideOptions TunOptions NetworkInterfaceIterator NetworkInterface ConnectionOwner SystemProxyStatus StringIterator StringBox WIFIState Notification BridgeOptions BridgeSession PlatformUser ShellSession InterfaceUpdateListener NeighborUpdateListener; do
             echo "===== $CLASS ====="
             javap -classpath /tmp/libbox-classes.jar "io.nekohasekai.libbox.$CLASS" 2>&1 || true
-          done      - name: Build debug APK
+          done
+      - name: Build debug APK
         run: gradle testDebugUnitTest assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
