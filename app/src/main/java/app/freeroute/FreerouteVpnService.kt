@@ -39,6 +39,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.net.InetAddress
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONObject
 
 /**
  * Android VpnService adapter for the sing-box 1.14.10 gomobile API.
@@ -76,6 +79,7 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
     private var commandServer: CommandServer? = null
     private var tunDescriptor: ParcelFileDescriptor? = null
     private var activeConfig: String? = null
+    private var directExitIp: String? = null
     @Volatile private var stopping = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -101,6 +105,8 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
 
     private suspend fun startTunnel(config: String, startId: Int) {
         try {
+            publishEvent("CONNECTING", "در حال بررسی مسیر اینترنت پیش از اتصال")
+            directExitIp = runCatching { readEgressInfo()?.clientIp }.getOrNull()
             publishEvent("CONNECTING", "در حال آماده‌سازی موتور sing-box")
             val working = getExternalFilesDir(null) ?: filesDir
             working.mkdirs()
@@ -139,8 +145,9 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
             server.start()
             publishEvent("CONNECTING", "در حال ایجاد تونل امن اندروید")
             server.startOrReloadService(config, createOverrideOptions())
-            publishEvent("CONNECTED", "موتور VPN فعال شد؛ تونل اندروید برقرار است")
+            publishEvent("CONNECTED", "موتور VPN فعال شد؛ در حال بررسی عبور واقعی ترافیک")
             updateNotification("VPN فعال است")
+            serviceScope.launch { runQualityTests() }
         } catch (error: Throwable) {
             Log.e(TAG, "Failed to start VPN", error)
             publishEvent("ERROR", error.message ?: "خطا در راه‌اندازی VPN")
@@ -163,6 +170,7 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
                 runCatching { tunDescriptor?.close() }
                 tunDescriptor = null
                 activeConfig = null
+                directExitIp = null
                 stopping = false
                 publishEvent("DISCONNECTED", "VPN قطع شد")
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -331,6 +339,116 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
     override fun triggerNativeCrash() {}
     override fun writeDebugMessage(message: String) { Log.d(TAG, message) }
     override fun connectSSHAgent(): Int = -1
+
+    private data class EgressInfo(val clientIp: String, val country: String?, val elapsedMs: Double)
+
+    private fun readEgressInfo(): EgressInfo? {
+        val endpoint = BuildConfig.API_BASE_URL.trimEnd('/') + "/api/v1/quality/ping"
+        val connection = URL(endpoint).openConnection() as HttpURLConnection
+        val started = System.nanoTime()
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 5000
+        connection.readTimeout = 5000
+        connection.useCaches = false
+        connection.setRequestProperty("Cache-Control", "no-cache")
+        try {
+            if (connection.responseCode !in 200..299) return null
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val json = JSONObject(body)
+            val ip = json.optString("client_ip").takeIf { it.isNotBlank() && it != "null" } ?: return null
+            val country = json.optString("country").takeIf { it.isNotBlank() && it != "null" }
+            val elapsed = (System.nanoTime() - started) / 1_000_000.0
+            return EgressInfo(ip, country, elapsed)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private suspend fun runQualityTests() {
+        try {
+            val baselineIp = directExitIp
+            if (baselineIp.isNullOrBlank()) {
+                publishEvent("WARNING", "آدرس خروج پیش از اتصال قابل تشخیص نبود؛ تست سرعت اجرا نشد")
+                return
+            }
+
+            publishEvent("CONNECTING", "در حال بررسی IP خروجی تونل")
+            val first = readEgressInfo()
+            if (first == null || first.clientIp == baselineIp) {
+                publishEvent("WARNING", "تونل فعال است، اما تغییر IP خروجی تأیید نشد؛ نتیجه تست سرعت قابل اتکا نیست")
+                return
+            }
+            publishEvent("SUCCESS", "عبور ترافیک از VPN تأیید شد${first.country?.let { "؛ کشور خروجی: $it" } ?: ""}")
+
+            publishEvent("PING", "در حال تست پینگ HTTP")
+            val pingSamples = mutableListOf(first.elapsedMs)
+            repeat(2) {
+                val sample = readEgressInfo() ?: error("پاسخ تست پینگ دریافت نشد")
+                pingSamples += sample.elapsedMs
+            }
+            val ping = pingSamples.sorted()[pingSamples.size / 2]
+            publishEvent("PING", "پینگ HTTP: ${ping.toLong()} ms")
+
+            publishEvent("DOWNLOAD", "در حال تست دانلود")
+            val downloadBytes = 1_000_000
+            val downloadConnection = URL(
+                BuildConfig.API_BASE_URL.trimEnd('/') + "/api/v1/quality/down?bytes=$downloadBytes"
+            ).openConnection() as HttpURLConnection
+            val downloadStarted = System.nanoTime()
+            downloadConnection.connectTimeout = 10_000
+            downloadConnection.readTimeout = 20_000
+            downloadConnection.useCaches = false
+            val received = try {
+                check(downloadConnection.responseCode in 200..299) { "دانلود تستی ناموفق بود" }
+                downloadConnection.inputStream.use { input ->
+                    val buffer = ByteArray(16 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                    }
+                    total
+                }
+            } finally {
+                downloadConnection.disconnect()
+            }
+            check(received == downloadBytes.toLong()) { "حجم پاسخ دانلود ناقص بود" }
+            val downloadSeconds = (System.nanoTime() - downloadStarted) / 1_000_000_000.0
+            val downloadMbps = received * 8.0 / downloadSeconds / 1_000_000.0
+            publishEvent("DOWNLOAD", "سرعت دانلود: ${"%.2f".format(java.util.Locale.US, downloadMbps)} Mbps")
+
+            publishEvent("UPLOAD", "در حال تست آپلود")
+            val uploadBytes = 250_000
+            val payload = ByteArray(uploadBytes).also { java.security.SecureRandom().nextBytes(it) }
+            val uploadConnection = URL(
+                BuildConfig.API_BASE_URL.trimEnd('/') + "/api/v1/quality/up?bytes=$uploadBytes"
+            ).openConnection() as HttpURLConnection
+            val uploadStarted = System.nanoTime()
+            uploadConnection.requestMethod = "POST"
+            uploadConnection.doOutput = true
+            uploadConnection.connectTimeout = 10_000
+            uploadConnection.readTimeout = 20_000
+            uploadConnection.setRequestProperty("Content-Type", "application/octet-stream")
+            uploadConnection.setFixedLengthStreamingMode(uploadBytes)
+            val uploadResponse = try {
+                uploadConnection.outputStream.use { it.write(payload) }
+                check(uploadConnection.responseCode in 200..299) { "آپلود تستی ناموفق بود" }
+                uploadConnection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } finally {
+                uploadConnection.disconnect()
+            }
+            val uploaded = JSONObject(uploadResponse).optInt("received_bytes", -1)
+            check(uploaded == uploadBytes) { "سرور حجم آپلود را تأیید نکرد" }
+            val uploadSeconds = (System.nanoTime() - uploadStarted) / 1_000_000_000.0
+            val uploadMbps = uploaded * 8.0 / uploadSeconds / 1_000_000.0
+            publishEvent("UPLOAD", "سرعت آپلود: ${"%.2f".format(java.util.Locale.US, uploadMbps)} Mbps")
+            publishEvent("SUCCESS", "تست کیفیت اتصال کامل شد")
+        } catch (error: Throwable) {
+            Log.w(TAG, "Network quality test failed", error)
+            publishEvent("WARNING", error.message ?: "تست کیفیت اتصال کامل نشد")
+        }
+    }
 
     private fun createOverrideOptions() = OverrideOptions().apply {
         setAutoRedirect(false)
