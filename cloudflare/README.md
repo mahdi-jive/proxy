@@ -1,28 +1,35 @@
 # Cloudflare API
 
-This folder contains the initial Worker API and D1 schema.
+FreeRoute uses its own Cloudflare Worker and D1 database. It does not share or modify Movie Library infrastructure.
 
-## Bindings
+## Resources
 
-Create a D1 database and apply `schema.sql`. Bind it to the Worker as `DB`.
+- Worker: `freeroute-api`
+- D1 database: `freeroute-db`
+- Scheduled refresh: hourly at minute 17 UTC
+- Binding: `DB`
 
 ## Endpoints
 
 - `GET /api/v1/health`
 - `GET /api/v1/servers?limit=100`
 
-The catalogue endpoint returns only rows explicitly marked `is_published = 1`. The response is cached for 60 seconds.
+The catalogue returns only published configurations. It is cached for 30 seconds.
 
-## Important implementation boundary
+## Source ingestion
 
-Cloudflare Workers do not run the sing-box VPN client. The Worker can fetch allowlisted public source files, parse supported text formats, validate configuration structure, and perform limited HTTP/TCP preflight checks. It cannot prove that a VPN tunnel works end-to-end or that an endpoint is reachable from an Iranian ISP. Actual tunnel establishment, latency, throughput, and stability tests belong on Android through the device's active VPN tunnel.
+The initial source registry is deliberately allowlisted to one public subscription maintained by [free-vpn-sub](https://github.com/sakazxc1400-creator/free-vpn-sub). Refresh accepts bounded text responses, parses supported public URI schemes, deduplicates by SHA-256, and preserves last-known-good rows when an upstream refresh fails. Add sources only after reviewing their provenance, update cadence, and publication terms.
 
-## Before public deployment
+Supported URI schemes currently indexed: VLESS, VMess, Trojan, Shadowsocks, Hysteria2, and TUIC.
 
-- Add an allowlisted source registry and bounded fetcher.
-- Enforce per-source response size and timeout limits.
-- Add parsers and deduplication.
-- Never fetch arbitrary user-supplied URLs (SSRF protection).
-- Review whether publishing each source's configuration is permitted.
-- Add abuse controls and operational monitoring.
-- Do not log full configuration URIs or credentials.
+## Network testing boundaries
+
+Cloudflare does not run the VPN tunnel. The Worker indexes public configs; the Android device must validate configs, establish the tunnel, and measure latency/download/upload through the active tunnel. Cloud-side HTTP/TCP preflight can only be a weak reachability hint and cannot prove that the server is reachable from an Iranian ISP.
+
+## Security and privacy
+
+- Public VPN configurations are untrusted and may be operated by unknown parties.
+- A free proxy operator may observe unencrypted traffic and connection metadata. Use HTTPS and do not use public nodes for banking or sensitive accounts.
+- The API publishes configs sourced from a public upstream; it does not guarantee their safety, availability, legality, or performance.
+- Never add arbitrary URL ingestion; source URLs are checked against an explicit allowlist to prevent SSRF.
+- Full configuration URIs are returned only because the Android client needs them to connect. Never include them in logs.
