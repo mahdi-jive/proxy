@@ -40,6 +40,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -88,6 +89,10 @@ private fun FreeRouteApp() {
     }
     val scope = rememberCoroutineScope()
     var scanJob by remember { mutableStateOf<Job?>(null) }
+    var autoConnectCandidates by remember { mutableStateOf<List<ServerItem>>(emptyList()) }
+    var autoConnectIndex by remember { mutableIntStateOf(0) }
+    var autoConnectActive by remember { mutableStateOf(false) }
+    var retryPending by remember { mutableStateOf(false) }
 
     fun addEvent(message: String, detail: String? = null, kind: EventKind = EventKind.INFO) {
         events.add(0, ActivityEvent(now(), message, detail, kind))
@@ -227,30 +232,81 @@ private fun FreeRouteApp() {
         if (result.resultCode == Activity.RESULT_OK && !config.isNullOrBlank()) {
             FreerouteVpnService.sendConnect(context, config)
             addEvent("درخواست اتصال ارسال شد", "در حال راه‌اندازی موتور VPN")
-        } else addEvent("مجوز VPN صادر نشد", "برای اتصال باید مجوز اندروید را تأیید کنید.", EventKind.WARNING)
+        } else {
+            autoConnectActive = false
+            vpnState = "DISCONNECTED"
+            addEvent("مجوز VPN صادر نشد", "برای اتصال باید مجوز اندروید را تأیید کنید.", EventKind.WARNING)
+        }
         pendingConfig = null
     }
 
+    fun attemptNextAutoServer() {
+        if (!autoConnectActive) return
+        while (autoConnectIndex < autoConnectCandidates.size) {
+            val server = autoConnectCandidates[autoConnectIndex++]
+            selectedServerId = server.id
+            val config = try {
+                SingBoxConfigBuilder.fromShareLink(server.configUri)
+            } catch (error: Exception) {
+                addEvent("کانفیگ نامعتبر؛ تلاش برای سرور بعدی",
+                    "${server.label ?: server.id.take(8)} · ${error.message}", EventKind.WARNING)
+                continue
+            }
+            pendingConfig = config
+            vpnState = "CONNECTING"
+            addEvent("تلاش خودکار برای اتصال",
+                "${server.label ?: server.id.take(8)} · ${server.protocol.uppercase()}")
+            val permission = VpnService.prepare(context)
+            if (permission == null) {
+                FreerouteVpnService.sendConnect(context, config)
+            } else {
+                vpnPermissionLauncher.launch(permission)
+            }
+            return
+        }
+        autoConnectActive = false
+        vpnState = "ERROR"
+        addEvent("اتصال خودکار ناموفق بود",
+            "تمام سرورهای قابل بررسی امتحان شدند؛ سرور سالمی پیدا نشد.", EventKind.ERROR)
+    }
+
+    fun scheduleNextAutoServer(reason: String) {
+        if (!autoConnectActive || retryPending) return
+        retryPending = true
+        scope.launch {
+            delay(900)
+            retryPending = false
+            if (autoConnectActive) {
+                addEvent("تعویض خودکار سرور", reason, EventKind.WARNING)
+                attemptNextAutoServer()
+            }
+        }
+    }
+
     fun requestVpnConnection() {
-        val server = servers.firstOrNull { it.id == selectedServerId }
-            ?: visibleServers.firstOrNull { it.server.id == selectedServerId }?.server
-            ?: visibleServers.firstOrNull()?.server
-        if (server == null) {
-            addEvent("سروری برای اتصال انتخاب نشده است", "ابتدا بررسی سرورها را اجرا کنید.", EventKind.WARNING)
+        val blacklist = prefs.getStringSet("blacklist", emptySet()).orEmpty()
+        val preferred = visibleServers
+            .filter { it.state == ProbeState.REACHABLE || it.state == ProbeState.SLOW || it.state == ProbeState.UDP_UNVERIFIED }
+            .sortedWith(compareBy<ScannedServer>(
+                { if (it.state == ProbeState.REACHABLE) 0 else if (it.state == ProbeState.SLOW) 1 else 2 },
+                { it.pingMs ?: Long.MAX_VALUE }))
+            .map { it.server }
+        val candidates = buildList {
+            servers.firstOrNull { it.id == selectedServerId && it.id !in blacklist }?.let { add(it) }
+            preferred.filter { it.id !in blacklist }.forEach { add(it) }
+            servers.filter { it.id !in blacklist }.forEach { add(it) }
+        }.distinctBy { it.id }
+        if (candidates.isEmpty()) {
+            addEvent("سروری برای اتصال وجود ندارد", "فهرست سرورها خالی است یا همه در لیست سیاه هستند.", EventKind.WARNING)
             return
         }
-        selectedServerId = server.id
-        val config = try { SingBoxConfigBuilder.fromShareLink(server.configUri) }
-        catch (error: Exception) {
-            addEvent("کانفیگ نامعتبر است", error.message, EventKind.ERROR)
-            return
-        }
-        pendingConfig = config
-        val permission = VpnService.prepare(context)
-        if (permission == null) {
-            FreerouteVpnService.sendConnect(context, config)
-            addEvent("درخواست اتصال ارسال شد", "در حال راه‌اندازی موتور VPN")
-        } else vpnPermissionLauncher.launch(permission)
+        autoConnectCandidates = candidates
+        autoConnectIndex = 0
+        autoConnectActive = true
+        retryPending = false
+        addEvent("اتصال هوشمند شروع شد",
+            "${candidates.size} سرور به‌ترتیب اولویت برای اتصال واقعی بررسی می‌شوند.", EventKind.SUCCESS)
+        attemptNextAutoServer()
     }
 
     DisposableEffect(context) {
@@ -258,10 +314,41 @@ private fun FreeRouteApp() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 val state = intent?.getStringExtra(FreerouteVpnService.EXTRA_STATE) ?: return
                 val message = intent.getStringExtra(FreerouteVpnService.EXTRA_MESSAGE) ?: state
-                if (state in setOf("CONNECTING", "CONNECTED", "DISCONNECTED", "ERROR")) vpnState = state
+                when (state) {
+                    "CONNECTING" -> vpnState = "CONNECTING"
+                    "CONNECTED" -> vpnState = "VERIFYING"
+                    "INTERNET_VERIFIED" -> {
+                        vpnState = "CONNECTED"
+                        autoConnectActive = false
+                        selectedServerId?.let { id ->
+                            prefs.edit().putInt("vpn_failures_$id", 0).apply()
+                        }
+                    }
+                    "TUNNEL_NO_INTERNET", "ERROR" -> {
+                        vpnState = "ERROR"
+                        if (autoConnectActive) {
+                            selectedServerId?.let { id ->
+                                val failures = prefs.getInt("vpn_failures_$id", 0) + 1
+                                prefs.edit().putInt("vpn_failures_$id", failures).apply()
+                                if (failures >= 5) {
+                                    val blocked = prefs.getStringSet("blacklist", emptySet()).orEmpty().toMutableSet()
+                                    blocked.add(id)
+                                    prefs.edit().putStringSet("blacklist", blocked).apply()
+                                    blacklistedCount = blocked.size
+                                    addEvent("سرور پس از ۵ شکست وارد لیست سیاه شد", id.take(12), EventKind.WARNING)
+                                }
+                            }
+                            scheduleNextAutoServer(message)
+                        }
+                    }
+                    "DISCONNECTED" -> {
+                        if (!autoConnectActive) vpnState = "DISCONNECTED"
+                        else if (!retryPending) vpnState = "CONNECTING"
+                    }
+                }
                 val kind = when (state) {
-                    "CONNECTED", "SUCCESS" -> EventKind.SUCCESS
-                    "WARNING" -> EventKind.WARNING
+                    "INTERNET_VERIFIED", "SUCCESS" -> EventKind.SUCCESS
+                    "WARNING", "TUNNEL_NO_INTERNET" -> EventKind.WARNING
                     "ERROR" -> EventKind.ERROR
                     else -> EventKind.INFO
                 }
@@ -305,7 +392,10 @@ private fun FreeRouteApp() {
                         item {
                             Spacer(Modifier.height(4.dp))
                             ConnectionCard(vpnState, selectedServerId != null, ::requestVpnConnection) {
+                                autoConnectActive = false
+                                retryPending = false
                                 FreerouteVpnService.sendDisconnect(context)
+                                vpnState = "DISCONNECTED"
                                 addEvent("درخواست قطع اتصال ارسال شد")
                             }
                         }
@@ -387,19 +477,20 @@ private fun ConnectionCard(vpnState: String, hasSelection: Boolean,
             }
             Spacer(Modifier.height(8.dp))
             Text(when (vpnState) {
-                "CONNECTED" -> "تونل VPN فعال است"
-                "CONNECTING" -> "در حال برقراری اتصال…"
-                "ERROR" -> "اتصال با خطا مواجه شد"
+                "CONNECTED" -> "اتصال VPN تأیید شد"
+                "VERIFYING" -> "تونل فعال؛ در حال تست اینترنت…"
+                "CONNECTING" -> "در حال اتصال و بررسی سرورها…"
+                "ERROR" -> "این سرور وصل نشد؛ تلاش بعدی…"
                 else -> "آماده اتصال"
             }, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
-            Text(if (hasSelection) "سرور انتخاب‌شده آماده اتصال است."
-                else "پس از پیدا شدن سرور، آن را انتخاب و متصل شوید.",
+            Text(if (hasSelection) "با اتصال هوشمند، سرورهای بعدی خودکار امتحان می‌شوند."
+                else "پس از پیدا شدن سرور، اتصال هوشمند را شروع کنید.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             Spacer(Modifier.height(12.dp))
-            if (vpnState == "CONNECTED" || vpnState == "CONNECTING")
+            if (vpnState in setOf("CONNECTED", "VERIFYING", "CONNECTING"))
                 OutlinedButton(onClick = onDisconnect, Modifier.fillMaxWidth()) { Text("قطع اتصال") }
             else Button(onClick = onConnect, enabled = hasSelection, modifier = Modifier.fillMaxWidth()) {
-                Text("اتصال به سرور انتخاب‌شده")
+                Text("اتصال هوشمند")
             }
         }
     }
