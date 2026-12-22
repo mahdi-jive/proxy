@@ -94,10 +94,10 @@ private fun FreeRouteApp() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 val state = intent?.getStringExtra(FreerouteVpnService.EXTRA_STATE) ?: return
                 val message = intent.getStringExtra(FreerouteVpnService.EXTRA_MESSAGE) ?: state
-                vpnState = state
+                if (state in setOf("CONNECTING", "CONNECTED", "DISCONNECTED", "ERROR")) vpnState = state
                 val kind = when (state) {
-                    "CONNECTED" -> EventKind.SUCCESS
-                    "DISCONNECTED", "CONNECTING" -> EventKind.INFO
+                    "CONNECTED", "SUCCESS" -> EventKind.SUCCESS
+                    "WARNING" -> EventKind.WARNING
                     "ERROR" -> EventKind.ERROR
                     else -> EventKind.INFO
                 }
