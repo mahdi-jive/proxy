@@ -37,6 +37,6 @@ jobs:
           curl --fail --silent --show-error "$API_BASE_URL/api/v1/health" -o /tmp/freeroute-health.json
           python3 -c 'import json; d=json.load(open("/tmp/freeroute-health.json")); assert d.get("status") == "ok", d'
           curl --fail --silent --show-error "$API_BASE_URL/api/v1/servers?limit=500" -o /tmp/freeroute-servers.json
-          python3 -c 'import json; d=json.load(open("/tmp/freeroute-servers.json")); items=d.get("items", []); protocols={x.get("protocol") for x in items}; assert d.get("count", 0) > 0, d; assert {"vless", "vmess", "trojan", "ss", "hysteria2"}.issubset(protocols), protocols'
+          python3 -c 'import json; d=json.load(open("/tmp/freeroute-servers.json")); items=d.get("items", []); protocols={x.get("protocol") for x in items}; assert d.get("count", 0) > 0, d; assert {"vless", "vmess", "trojan", "ss", "hysteria2", "tuic"}.issubset(protocols), protocols'
           curl --fail --silent --show-error "$API_BASE_URL/api/v1/status" -o /tmp/freeroute-status.json
           python3 -c 'import json; d=json.load(open("/tmp/freeroute-status.json")); assert d.get("published_server_count", 0) > 0, d'
