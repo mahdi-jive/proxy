@@ -1,7 +1,16 @@
 package app.freeroute
 
 import android.os.Bundle
+import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.VpnService
+import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,6 +26,7 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,6 +56,19 @@ private data class ActivityEvent(
 @Composable
 private fun FreeRouteApp() {
     val repository = remember { ServerRepository() }
+    val context = LocalContext.current
+    var pendingConfig by remember { mutableStateOf<String?>(null) }
+    var vpnState by remember { mutableStateOf("DISCONNECTED") }
+    val vpnPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val config = pendingConfig
+        if (result.resultCode == Activity.RESULT_OK && !config.isNullOrBlank()) {
+            FreerouteVpnService.sendConnect(context, config)
+            addPendingConnectEvent()
+        } else {
+            addPendingPermissionDeniedEvent()
+        }
+        pendingConfig = null
+    }
     val events = remember {
         mutableStateListOf(ActivityEvent(
             now(), "برنامه آماده است",
@@ -60,6 +83,53 @@ private fun FreeRouteApp() {
     fun addEvent(message: String, detail: String? = null, kind: EventKind = EventKind.INFO) {
         events.add(0, ActivityEvent(now(), message, detail, kind))
         while (events.size > 200) events.removeAt(events.lastIndex)
+    }
+
+    fun addPendingConnectEvent() = addEvent("درخواست اتصال ارسال شد", "در حال راه‌اندازی موتور VPN", EventKind.INFO)
+    fun addPendingPermissionDeniedEvent() = addEvent("مجوز VPN صادر نشد", "برای اتصال باید درخواست مجوز اندروید را تأیید کنید.", EventKind.WARNING)
+
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                val state = intent?.getStringExtra(FreerouteVpnService.EXTRA_STATE) ?: return
+                val message = intent.getStringExtra(FreerouteVpnService.EXTRA_MESSAGE) ?: state
+                vpnState = state
+                val kind = when (state) {
+                    "CONNECTED" -> EventKind.SUCCESS
+                    "DISCONNECTED", "CONNECTING" -> EventKind.INFO
+                    "ERROR" -> EventKind.ERROR
+                    else -> EventKind.INFO
+                }
+                addEvent(message, kind = kind)
+            }
+        }
+        val filter = IntentFilter(FreerouteVpnService.ACTION_EVENT)
+        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else context.registerReceiver(receiver, filter)
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
+
+    fun requestVpnConnection() {
+        val server = servers.firstOrNull { it.id == selectedServerId } ?: servers.firstOrNull()
+        if (server == null) {
+            addEvent("سروری برای اتصال وجود ندارد", "ابتدا فهرست سرورها را دریافت کنید.", EventKind.WARNING)
+            return
+        }
+        selectedServerId = server.id
+        val config = try {
+            SingBoxConfigBuilder.fromShareLink(server.configUri)
+        } catch (error: Exception) {
+            addEvent("کانفیگ نامعتبر است", error.message ?: "قالب کانفیگ پشتیبانی نمی‌شود.", EventKind.ERROR)
+            return
+        }
+        pendingConfig = config
+        val permission = VpnService.prepare(context)
+        if (permission == null) {
+            FreerouteVpnService.sendConnect(context, config)
+            addPendingConnectEvent()
+        } else {
+            vpnPermissionLauncher.launch(permission)
+        }
     }
 
     fun refreshServers() {
@@ -98,7 +168,7 @@ private fun FreeRouteApp() {
                     actions = {
                         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.padding(end = 16.dp)) {
-                            Text("VPN قطع است", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), fontSize = 11.sp)
+                            Text(if (vpnState == "CONNECTED") "VPN فعال" else if (vpnState == "CONNECTING") "در حال اتصال" else "VPN قطع است", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), fontSize = 11.sp)
                         }
                     }
                 )
@@ -110,11 +180,14 @@ private fun FreeRouteApp() {
             ) {
                 item {
                     Spacer(Modifier.height(4.dp))
-                    ConnectionCard(onConnect = {
-                        addEvent("موتور اتصال هنوز آماده نیست",
-                            "فهرست سرورها فعال است؛ اتصال واقعی پس از ادغام و تست موتور VPN فعال می‌شود.",
-                            EventKind.WARNING)
-                    })
+                    ConnectionCard(
+                        vpnState = vpnState,
+                        onConnect = ::requestVpnConnection,
+                        onDisconnect = {
+                            FreerouteVpnService.sendDisconnect(context)
+                            addEvent("درخواست قطع اتصال ارسال شد")
+                        }
+                    )
                 }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -166,7 +239,7 @@ private fun FreeRouteApp() {
 }
 
 @Composable
-private fun ConnectionCard(onConnect: () -> Unit) {
+private fun ConnectionCard(vpnState: String, onConnect: () -> Unit, onDisconnect: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -175,11 +248,24 @@ private fun ConnectionCard(onConnect: () -> Unit) {
                     tint = MaterialTheme.colorScheme.primary)
             }
             Spacer(Modifier.height(12.dp))
-            Text("هنوز متصل نیستید", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
-            Text("سرورها از سرویس دریافت می‌شوند؛ موتور اتصال در دست توسعه است.",
+            Text(
+                when (vpnState) {
+                    "CONNECTED" -> "تونل VPN فعال است"
+                    "CONNECTING" -> "در حال برقراری اتصال..."
+                    "ERROR" -> "اتصال با خطا مواجه شد"
+                    else -> "هنوز متصل نیستید"
+                },
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleLarge
+            )
+            Text("برای اتصال، یک سرور انتخاب کنید یا از انتخاب خودکار استفاده کنید.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) { Text("اتصال هوشمند") }
+            if (vpnState == "CONNECTED" || vpnState == "CONNECTING") {
+                OutlinedButton(onClick = onDisconnect, modifier = Modifier.fillMaxWidth()) { Text("قطع اتصال") }
+            } else {
+                Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) { Text("اتصال هوشمند") }
+            }
         }
     }
 }
