@@ -209,8 +209,8 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
 
         val ipv4Addresses = options.getInet4Address().toList()
         val ipv6Addresses = options.getInet6Address().toList()
-        ipv4Addresses.forEach { builder.addAddress(it.address, it.prefix.toInt()) }
-        ipv6Addresses.forEach { builder.addAddress(it.address, it.prefix.toInt()) }
+        ipv4Addresses.forEach { builder.addAddress(it.address(), it.prefix().toInt()) }
+        ipv6Addresses.forEach { builder.addAddress(it.address(), it.prefix().toInt()) }
 
         if (options.getAutoRoute()) {
             if (options.getDNSMode().value != Libbox.DNSModeDisabled) {
@@ -219,23 +219,23 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val routes4 = options.getInet4RouteAddress().toList()
                 if (routes4.isNotEmpty()) routes4.forEach {
-                    builder.addRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix.toInt()))
+                    builder.addRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix().toInt()))
                 } else if (ipv4Addresses.isNotEmpty()) builder.addRoute("0.0.0.0", 0)
 
                 val routes6 = options.getInet6RouteAddress().toList()
                 if (routes6.isNotEmpty()) routes6.forEach {
-                    builder.addRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix.toInt()))
+                    builder.addRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix().toInt()))
                 } else if (ipv6Addresses.isNotEmpty()) builder.addRoute("::", 0)
 
                 options.getInet4RouteExcludeAddress().toList().forEach {
-                    builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix.toInt()))
+                    builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix().toInt()))
                 }
                 options.getInet6RouteExcludeAddress().toList().forEach {
-                    builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix.toInt()))
+                    builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix().toInt()))
                 }
             } else {
-                options.getInet4RouteRange().toList().forEach { builder.addRoute(it.address, it.prefix.toInt()) }
-                options.getInet6RouteRange().toList().forEach { builder.addRoute(it.address, it.prefix.toInt()) }
+                options.getInet4RouteRange().toList().forEach { builder.addRoute(it.address(), it.prefix().toInt()) }
+                options.getInet6RouteRange().toList().forEach { builder.addRoute(it.address(), it.prefix().toInt()) }
             }
 
             options.getIncludePackage().toList().forEach { packageName ->
@@ -279,7 +279,7 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
                         setMTU(runCatching { network.mtu }.getOrDefault(0))
                         setName(network.name)
                         setAddresses(StringListIterator(network.interfaceAddresses.mapNotNull { item ->
-                            item.address?.hostAddress?.substringBefore('%')?.let { "$it/${item.networkPrefixLength}" }
+                            item.address()?.hostAddress?.substringBefore('%')?.let { "$it/${item.networkPrefixLength}" }
                         }))
                         setFlags(OsConstants.IFF_UP or OsConstants.IFF_RUNNING)
                         setType(Libbox.InterfaceTypeOther)
