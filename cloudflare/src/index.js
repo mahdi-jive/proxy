@@ -1,7 +1,8 @@
 const ALLOWED_SOURCES = new Set([
   "https://raw.githubusercontent.com/imnocrew/vpn-configs/master/top200.txt",
   "https://raw.githubusercontent.com/imnocrew/vpn-configs/master/top200-ss.txt",
-  "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/protocols/tuic_base64.txt"
+  "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/protocols/tuic_base64.txt",
+  "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/top100.txt"
 ]);
 const MAX_SOURCE_BYTES = 1000000;
 const MAX_CONFIGS = 500;
