@@ -3,7 +3,8 @@
 ## Queue and UI
 - The catalogue is fetched once and held as a queue; the screen renders only the current batch (maximum five rows).
 - Five TCP endpoint checks run concurrently. After a batch finishes, successful candidates are sorted with sub-400 ms results first, then by measured handshake time.
-- Failed TCP endpoints move to the tail of the queue. Their consecutive failure count is stored locally; after five failures the server ID is added to a persistent local blacklist and is skipped on later scans.
+- Each TCP endpoint is probed at most once per scan. Failed entries are left behind as the next batch is shown; the app never retries the same failed server repeatedly in one scan. Consecutive failures accumulate across separate catalogue refreshes; only after five separate scans is a server added to the local blacklist.
+- On upgrade to scanner-state schema 2, the obsolete blacklist and TCP failure counters are cleared. The previous retry loop could reach the five-failure threshold in one scan and incorrectly blacklist the entire catalogue.
 - The first batch containing a reachable TCP endpoint ends the preflight scan and selects the best candidate from that batch. The full catalogue remains available to the automatic connection fallback sequence.
 - Activity history is on a separate tab and can be copied as plain text. The in-memory feed is bounded to the latest 500 events.
 
