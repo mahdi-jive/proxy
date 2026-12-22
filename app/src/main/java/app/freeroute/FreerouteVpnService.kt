@@ -41,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.net.HttpURLConnection
@@ -156,6 +157,8 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
                 if (!runQualityTests()) {
                     publishEvent("TUNNEL_NO_INTERNET", "تونل برقرار شد اما اینترنت از داخل آن تأیید نشد")
                     stopTunnel()
+                } else {
+                    monitorTunnelHealth()
                 }
             }
         } catch (error: Throwable) {
@@ -544,6 +547,30 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
             publishEvent("WARNING", error.message ?: "تست کیفیت اتصال کامل نشد")
         }
         return true
+    }
+
+    /**
+     * Re-check HTTPS egress periodically. Two consecutive failures avoid
+     * reconnecting on a single transient timeout.
+     */
+    private suspend fun monitorTunnelHealth() {
+        var consecutiveFailures = 0
+        while (activeConfig != null && !stopping) {
+            delay(15_000)
+            if (activeConfig == null || stopping) return
+            val healthy = runCatching { readEgressInfo() != null }.getOrDefault(false)
+            if (healthy) {
+                consecutiveFailures = 0
+            } else {
+                consecutiveFailures++
+                publishEvent("WARNING", "بررسی دوره‌ای اینترنت ناموفق بود ($consecutiveFailures/2)")
+                if (consecutiveFailures >= 2) {
+                    publishEvent("TUNNEL_NO_INTERNET", "ارتباط اینترنت از داخل تونل قطع شده؛ تلاش برای سرور جایگزین")
+                    stopTunnel()
+                    return
+                }
+            }
+        }
     }
 
     private fun createOverrideOptions() = OverrideOptions().apply {
