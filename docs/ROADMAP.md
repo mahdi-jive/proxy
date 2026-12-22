@@ -1,0 +1,46 @@
+# Roadmap
+
+## Phase 1 — UI and project foundation
+
+- [x] Kotlin / Compose Android project.
+- [x] Minimal screen and typed activity event model.
+- [x] Document architecture and event semantics.
+- [ ] Verify debug APK build in GitHub Actions.
+
+## Phase 2 — Cloudflare API
+
+- [ ] Worker API contract and deployment.
+- [ ] D1 schema and migrations.
+- [ ] Allowlisted public source registry.
+- [ ] Subscription/config parsers with size and timeout limits.
+- [ ] Deduplication and safe metadata publication.
+- [ ] Scheduled refresh and health metadata.
+- [ ] Rate limiting and abuse controls.
+
+## Phase 3 — Real VPN runtime
+
+- [ ] Select and pin a compatible sing-box/libbox release.
+- [ ] Review GPLv3 and third-party notices for APK redistribution.
+- [ ] Integrate Android VpnService lifecycle.
+- [ ] Start/stop tunnel and consume actual engine state.
+- [ ] Add supported protocol adapters and configuration conversion.
+- [ ] Verify DNS routing, IPv4/IPv6 behavior, and no unintended traffic leaks.
+
+## Phase 4 — Real device tests
+
+- [ ] Tunnel RTT measurement.
+- [ ] Bounded download and upload tests.
+- [ ] Stability sampling and cancellation.
+- [ ] Local history and ranking with missing-metric handling.
+- [ ] Test on Wi-Fi and mobile networks.
+
+## Phase 5 — Smart connect and release
+
+- [ ] Best-server selection based on fresh device measurements.
+- [ ] Bounded fallback attempts.
+- [ ] APK signing and reproducible release workflow.
+- [ ] Test matrix across Android versions and vendors.
+
+## Acceptance criteria
+
+A release must not claim VPN connectivity, ping, speed, or stability unless those values came from real operations on the device. Demo/sample values must be clearly labelled and must never be mixed with production results.
