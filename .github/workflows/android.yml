@@ -17,6 +17,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Validate Cloudflare Worker syntax
+        run: node --check cloudflare/src/index.js
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
