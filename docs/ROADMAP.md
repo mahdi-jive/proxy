@@ -11,7 +11,7 @@
 
 - [x] Worker API contract and deployment.
 - [x] D1 schema and migrations.
-- [ ] Allowlisted public source registry.
+- [x] Allowlisted public source registry.
 - [x] Subscription/config parsers with size and timeout limits.
 - [x] Deduplication and safe metadata publication.
 - [x] Scheduled refresh configured.
@@ -24,21 +24,24 @@
 
 - [x] Select and pin sing-box/libbox 1.14.10 in the engine integration decision.
 - [x] Review GPLv3 and third-party notice implications.
-- [ ] Add GPL-3.0-compatible app license and third-party notices before packaging libbox.
-- [ ] Integrate Android VpnService lifecycle.
-- [ ] Start/stop tunnel and consume actual engine state.
+- [x] Add GPL-3.0-compatible app license and third-party notices before packaging libbox.
+- [x] Integrate Android VpnService lifecycle, foreground notification and Android consent flow.
+- [x] Start/stop the libbox command server and consume Android tunnel lifecycle callbacks.
 - [x] Add first-pass share-link to sing-box JSON conversion for VLESS, VMess, Trojan, Shadowsocks, Hysteria2 and TUIC.
-- [ ] Validate generated JSON with libbox 1.14.10 and complete transport/protocol edge-case coverage.
-- [ ] Add supported protocol adapters and configuration conversion to the live VPN runtime.
+- [x] Validate each generated config with libbox 1.14.10 before starting the service.
+- [ ] Complete protocol and transport edge-case coverage.
+- [x] Connect the six-protocol share-link adapter to the live VPN runtime.
 - [ ] Verify DNS routing, IPv4/IPv6 behavior, and no unintended traffic leaks.
 
 ## Phase 4 — Real device tests
 
-- [ ] Tunnel RTT measurement.
-- [ ] Bounded download and upload tests.
+The app has implementation paths for egress verification, HTTP RTT and bounded throughput tests. These are not considered validated until run on physical devices.
+
+- [x] Add HTTP RTT measurement through the tunnel after verifying the egress IP changes.
+- [x] Add bounded 1 MB download and 250 KB upload tests through the tunnel.
 - [ ] Stability sampling and cancellation.
 - [ ] Local history and ranking with missing-metric handling.
-- [ ] Test on Wi-Fi and mobile networks.
+- [ ] Validate Wi-Fi/mobile network handoff on physical devices.
 
 ## Phase 5 — Smart connect and release
 
