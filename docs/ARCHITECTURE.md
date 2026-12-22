@@ -3,8 +3,8 @@
 ## Components
 
 - **Android app:** Kotlin, Jetpack Compose, Android VpnService, local event stream.
-- **VPN runtime:** sing-box/libbox is the selected engine, but its Android native integration is not yet included in the APK.
-- **Cloudflare Worker:** public read-only API for the server catalogue and source-refresh diagnostics; scheduled ingestion is configured.
+- **VPN runtime:** sing-box/libbox 1.14.10, Android VpnService, command server, TUN descriptor, protected engine sockets and default-network monitoring.
+- **Cloudflare Worker:** public API for the server catalogue, source-refresh diagnostics and bounded quality-test endpoints. The quality endpoints return the observed egress IP and provide small download/upload payloads; they do not persist test data.
 - **D1:** structured source, server and health-check metadata; initial catalogue currently contains 403 public configs across VLESS, VMess, Trojan, Shadowsocks, Hysteria2, and TUIC.
 - **KV / Workers Cache:** read-heavy response caching where appropriate.
 
@@ -14,17 +14,18 @@ All public proxy configurations are untrusted. Parse and validate them, reject u
 
 ## Network tests
 
-1. **Preflight:** format validation and basic reachability checks; this does not prove that a user in Iran can reach the VPN endpoint.
-2. **Tunnel establishment:** the Android engine must confirm that the VPN tunnel is actually up.
-3. **Latency:** measure an HTTP/TCP round trip through the established tunnel. Do not label ICMP-to-server latency as tunnel latency.
-4. **Download/upload:** use controlled test endpoints, small bounded payloads, and explicit user consent.
-5. **Stability:** observe tunnel state and periodic probe results over a bounded interval.
+1. **Preflight:** parse the share link and validate the generated JSON with libbox 1.14.10. This does not prove that the endpoint is reachable.
+2. **Tunnel establishment:** the Android service starts the libbox command server and establishes the TUN descriptor. This confirms local tunnel startup, not remote internet access.
+3. **Egress verification:** compare the public IP observed by the Worker before and after the tunnel starts. If the IP is unchanged or unavailable, do not claim that the app's test traffic is routed through the VPN.
+4. **Latency:** when egress changes, measure HTTP round-trip time to the Worker. This is not ICMP ping to the proxy server.
+5. **Download/upload:** when egress changes, use bounded 1 MB / 250 KB payloads through the tunnel.
+6. **Stability:** long-running sampling and fallback are not implemented yet; validate network handoff and leaks on physical devices.
 
 A successful request from a VPN exit to an Iranian website does not prove that the VPN endpoint is reachable from inside Iran. That requires a test client on an Iranian network.
 
 ## Event model
 
-The UI consumes typed events from the operation layer. It must not synthesize success messages. Every event includes a timestamp, stage, severity, and safe user-facing message. Sensitive configuration values are excluded.
+The UI consumes service broadcasts from the operation layer. It must not synthesize success messages. Lifecycle events are distinct from quality-test events, and only the service's tunnel startup callback can emit CONNECTED. Sensitive configuration values and engine debug output are excluded.
 
 ## Privacy
 
