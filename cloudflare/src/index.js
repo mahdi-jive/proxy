@@ -187,7 +187,7 @@ export default {
 
     if (url.pathname === "/api/v1/servers") {
       const n = Number(url.searchParams.get("limit") || "100");
-      const limit = Number.isFinite(n) ? Math.min(Math.max(Math.trunc(n), 1), 200) : 100;
+      const limit = Number.isFinite(n) ? Math.min(Math.max(Math.trunc(n), 1), 500) : 100;
       try {
         const result = await env.DB.prepare(`
           SELECT id, protocol, country_code, label, config_uri, updated_at
