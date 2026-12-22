@@ -43,7 +43,9 @@ The current debug APK does not contain libbox yet. This decision document record
 6. Reject unsupported or malformed fields explicitly; never silently drop security-critical parameters. Unit tests cover the six protocol families and representative rejection cases.
 7. [x] Emit connection lifecycle events from the VPN service. `CONNECTED` currently means libbox accepted and started the TUN service; it is not a reachability guarantee for a public endpoint.
 8. [ ] Validate all generated configs against libbox 1.14.10 and expand transport coverage.
-9. [ ] Run real-device tests for routing, DNS, IPv4/IPv6, network handoff, process recreation and leak prevention.
+9. [x] Add a pre-connect and post-connect egress-IP comparison using the FreeRoute Worker.
+10. [x] Add HTTP RTT and bounded download/upload tests. These tests run only after a changed egress IP is observed; RTT is HTTP latency, not ICMP.
+11. [ ] Run real-device tests for routing, DNS, IPv4/IPv6, network handoff, process recreation and leak prevention.
 
 ## Test requirements
 
