@@ -19,8 +19,8 @@
 
 ## Phase 3 — Real VPN runtime
 
-- [ ] Select and pin a compatible sing-box/libbox release.
-- [ ] Review GPLv3 and third-party notices for APK redistribution.
+- [x] Select and pin sing-box/libbox 1.14.10 in the engine integration decision.
+- [x] Review GPLv3 and third-party notice implications; add the app license before packaging the engine.
 - [ ] Integrate Android VpnService lifecycle.
 - [ ] Start/stop tunnel and consume actual engine state.
 - [ ] Add supported protocol adapters and configuration conversion.
