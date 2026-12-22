@@ -1,4 +1,4 @@
-name: Android CI
+name: Android CI and Release
 
 on:
   push:
@@ -7,11 +7,16 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -24,14 +29,44 @@ jobs:
           packages: platform-tools
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Build debug APK
+
+      - name: Calculate release version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          latest_tag="$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n 1)"
+          if [ -z "$latest_tag" ]; then
+            version="1.0.0"
+          else
+            version="${latest_tag#v}"
+            IFS='.' read -r major minor patch <<< "$version"
+            version="$major.$minor.$((patch + 1))"
+          fi
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+          echo "ANDROID_VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "Release version: v$version"
+
+      - name: Build and test APKs
         run: gradle --stacktrace testDebugUnitTest assembleDebug
-      - name: Upload APK
+
+      - name: Prepare release APKs
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          for apk in app/build/outputs/apk/debug/*.apk; do
+            abi="$(basename "$apk" .apk | sed 's/^app-//; s/-debug$//')"
+            cp "$apk" "release-assets/FreeRoute-v${RELEASE_VERSION}-${abi}.apk"
+          done
+          test -n "$(find release-assets -maxdepth 1 -name '*.apk' -print -quit)"
+
+      - name: Upload APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: freeroute-debug-apk
+          name: freeroute-apk-${{ github.run_number }}
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
       - name: Smoke test deployed catalogue API
         run: |
           API_BASE_URL="https://freeroute-api.buildordev.workers.dev"
@@ -48,3 +83,14 @@ jobs:
           head -c 32768 /dev/zero > /tmp/freeroute-upload.bin
           curl --fail --silent --show-error -X POST -H "Content-Type: application/octet-stream" --data-binary @/tmp/freeroute-upload.bin "$API_BASE_URL/api/v1/quality/up?bytes=32768" -o /tmp/freeroute-up.json
           python3 -c 'import json; d=json.load(open("/tmp/freeroute-up.json")); assert d.get("received_bytes") == 32768, d'
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.RELEASE_VERSION }}
+          name: FreeRoute v${{ env.RELEASE_VERSION }}
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          generate_release_notes: true
+          files: release-assets/*.apk
