@@ -17,7 +17,7 @@ data class ServerItem(
 
 class ServerRepository {
     suspend fun getServers(): List<ServerItem> = withContext(Dispatchers.IO) {
-        val endpoint = "${BuildConfig.API_BASE_URL.trimEnd('/')}/api/v1/servers?limit=150"
+        val endpoint = "${BuildConfig.API_BASE_URL.trimEnd('/')}/api/v1/servers?limit=500"
         val connection = URL(endpoint).openConnection() as HttpURLConnection
         connection.requestMethod = "GET"
         connection.connectTimeout = 10_000
