@@ -27,7 +27,7 @@ The catalogue API is deployed at:
 - Download test: https://freeroute-api.buildordev.workers.dev/api/v1/quality/down?bytes=1000000
 - Upload test: POST https://freeroute-api.buildordev.workers.dev/api/v1/quality/up?bytes=250000
 
-The Worker uses a dedicated D1 database and an hourly scheduled source refresh. It is separate from other Cloudflare projects in the account.
+The Worker uses a dedicated D1 database and a scheduled source refresh every 15 minutes. It is separate from other Cloudflare projects in the account.
 
 ## Build
 
