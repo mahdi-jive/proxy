@@ -118,7 +118,8 @@ private fun FreeRouteApp() {
             visibleServers.clear()
             val blacklist = prefs.getStringSet("blacklist", emptySet()).orEmpty().toMutableSet()
             blacklistedCount = blacklist.size
-            // Each server is probed once per scan. Failed entries naturally fall behind\n            // the next batch; counters accumulate across refreshes, not in a tight loop.\n            val queue = ArrayDeque(source.filter { it.id !in blacklist }.distinctBy { it.id })
+            // Each server is probed once per scan. Counters accumulate across refreshes, not in a tight loop.
+            val queue = ArrayDeque(source.filter { it.id !in blacklist }.distinctBy { it.id })
             val udpCandidates = mutableListOf<ServerItem>()
             addEvent("بررسی هوشمند شروع شد", "حداکثر ۵ سرور هم‌زمان بررسی می‌شوند.", EventKind.INFO)
 
@@ -169,8 +170,8 @@ private fun FreeRouteApp() {
                             }
                             if (index >= 0) visibleServers[index] = ScannedServer(
                                 server, ProbeState.FAILED, failures = failures,
-                                detail = if (blacklistedNow) "۵ بار ناموفق؛ انتقال به لیست سیاه"
-                                    else "ناموفق؛ انتقال به انتهای صف ($failures/5)")
+                                detail = if (blacklistedNow) "۵ اسکن ناموفق؛ انتقال به لیست سیاه"
+                                    else "ناموفق؛ در اسکن بعدی دوباره بررسی می‌شود ($failures/5)")
                             addEvent(if (blacklistedNow) "سرور به لیست سیاه منتقل شد" else "سرور پاسخ نداد",
                                 "${server.label ?: server.id.take(8)} · تلاش $failures از ۵ · ${result.error.orEmpty()}",
                                 if (blacklistedNow) EventKind.WARNING else EventKind.INFO)
