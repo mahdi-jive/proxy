@@ -27,7 +27,9 @@
 - [ ] Add GPL-3.0-compatible app license and third-party notices before packaging libbox.
 - [ ] Integrate Android VpnService lifecycle.
 - [ ] Start/stop tunnel and consume actual engine state.
-- [ ] Add supported protocol adapters and configuration conversion.
+- [x] Add first-pass share-link to sing-box JSON conversion for VLESS, VMess, Trojan, Shadowsocks, Hysteria2 and TUIC.
+- [ ] Validate generated JSON with libbox 1.14.10 and complete transport/protocol edge-case coverage.
+- [ ] Add supported protocol adapters and configuration conversion to the live VPN runtime.
 - [ ] Verify DNS routing, IPv4/IPv6 behavior, and no unintended traffic leaks.
 
 ## Phase 4 — Real device tests
