@@ -41,3 +41,10 @@ jobs:
           python3 -c 'import json; d=json.load(open("/tmp/freeroute-servers.json")); items=d.get("items", []); protocols={x.get("protocol") for x in items}; assert d.get("count", 0) > 0, d; assert {"vless", "vmess", "trojan", "ss", "hysteria2", "tuic"}.issubset(protocols), protocols'
           curl --fail --silent --show-error "$API_BASE_URL/api/v1/status" -o /tmp/freeroute-status.json
           python3 -c 'import json; d=json.load(open("/tmp/freeroute-status.json")); assert d.get("published_server_count", 0) > 0, d'
+          curl --fail --silent --show-error "$API_BASE_URL/api/v1/quality/ping" -o /tmp/freeroute-ping.json
+          python3 -c 'import json; d=json.load(open("/tmp/freeroute-ping.json")); assert d.get("status") == "ok" and d.get("client_ip"), d'
+          curl --fail --silent --show-error "$API_BASE_URL/api/v1/quality/down?bytes=65536" -o /tmp/freeroute-down.bin
+          test "$(wc -c < /tmp/freeroute-down.bin)" -eq 65536
+          head -c 32768 /dev/zero > /tmp/freeroute-upload.bin
+          curl --fail --silent --show-error -X POST -H "Content-Type: application/octet-stream" --data-binary @/tmp/freeroute-upload.bin "$API_BASE_URL/api/v1/quality/up?bytes=32768" -o /tmp/freeroute-up.json
+          python3 -c 'import json; d=json.load(open("/tmp/freeroute-up.json")); assert d.get("received_bytes") == 32768, d'
