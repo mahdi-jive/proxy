@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.VpnService
+import android.net.Uri
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -232,7 +233,17 @@ private fun FreeRouteApp() {
                     }
                 }
                 items(events) { EventRow(it) }
-                item { Spacer(Modifier.height(24.dp)) }
+                item {
+                    Text(
+                        "FreeRoute تحت مجوز GPL-3.0 و بدون ضمانت ارائه می‌شود. مشاهده متن مجوز",
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mahdi-jive/proxy/blob/main/LICENSE")))
+                        }.padding(vertical = 12.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp
+                    )
+                    Spacer(Modifier.height(24.dp))
+                }
             }
         }
     }
