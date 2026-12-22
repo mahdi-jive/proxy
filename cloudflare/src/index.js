@@ -1,7 +1,8 @@
 const ALLOWED_SOURCES = new Set([
   "https://raw.githubusercontent.com/imnocrew/vpn-configs/master/top200.txt",
   "https://raw.githubusercontent.com/imnocrew/vpn-configs/master/top200-ss.txt",
-  "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/protocols/tuic_base64.txt"
+  "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/protocols/tuic_base64.txt",
+  "https://raw.githubusercontent.com/0xRadikal/Free-v2ray-Configs/main/top100.txt"
 ]);
 const MAX_SOURCE_BYTES = 1000000;
 const MAX_CONFIGS = 500;
@@ -117,6 +118,7 @@ async function refreshSources(env) {
 
   for (const source of sources) {
     if (!ALLOWED_SOURCES.has(source.source_url)) continue;
+    const sourcePriority = source.id === "radikal-top100" ? 100 : 0;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     const attemptedAt = new Date().toISOString();
@@ -149,15 +151,16 @@ async function refreshSources(env) {
           INSERT INTO servers (
             id, config_hash, protocol, country_code, label, config_uri,
             is_published, priority, first_seen_at, last_seen_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
           ON CONFLICT(config_hash) DO UPDATE SET
             protocol = excluded.protocol,
             label = COALESCE(excluded.label, servers.label),
             config_uri = excluded.config_uri,
             is_published = 1,
+            priority = MAX(servers.priority, excluded.priority),
             last_seen_at = excluded.last_seen_at,
             updated_at = excluded.updated_at
-        `).bind(id, digest, protocolOf(uri), countryCodeOf(uri), safeLabel(uri), uri, timestamp, timestamp, timestamp).run();
+        `).bind(id, digest, protocolOf(uri), countryCodeOf(uri), safeLabel(uri), uri, sourcePriority, timestamp, timestamp, timestamp).run();
 
         await env.DB.prepare(`
           INSERT INTO source_servers (source_id, server_id, first_seen_at, last_seen_at)
@@ -176,6 +179,16 @@ async function refreshSources(env) {
       clearTimeout(timeout);
     }
   }
+
+  await env.DB.prepare(`
+    UPDATE servers
+    SET priority = CASE WHEN EXISTS (
+      SELECT 1 FROM source_servers
+      WHERE source_servers.server_id = servers.id
+        AND source_servers.source_id = 'radikal-top100'
+        AND julianday(source_servers.last_seen_at) >= julianday('now', '-2 hours')
+    ) THEN 100 ELSE 0 END
+  `).run();
 
   await env.DB.prepare(
     "UPDATE servers SET is_published = 0 WHERE last_seen_at < datetime('now', '-72 hours')"
@@ -261,7 +274,7 @@ export default {
           SELECT id, protocol, country_code, label, config_uri, updated_at
           FROM servers
           WHERE is_published = 1
-          ORDER BY updated_at DESC
+          ORDER BY priority DESC, updated_at DESC
           LIMIT ?
         `).bind(limit).all();
         return json({

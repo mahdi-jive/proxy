@@ -6,7 +6,7 @@
 - Public base URL: `https://freeroute-api.buildordev.workers.dev`
 - D1 database: `freeroute-db`
 - D1 binding: `DB`
-- Cron: `17 * * * *` (hourly, UTC)
+- Cron: `*/15 * * * *` (every 15 minutes, UTC)
 
 The Worker was deployed independently and does not modify the existing Movie Library Worker or database. The initial import populated 403 public configuration entries (200 general + 200 Shadowsocks + 3 TUIC).
 
@@ -20,7 +20,7 @@ The Worker was deployed independently and does not modify the existing Movie Lib
 
 ### Source policy
 
-The active upstream feeds are the public top-200 general and top-200 Shadowsocks subscriptions from [imnocrew/vpn-configs](https://github.com/imnocrew/vpn-configs), plus a dedicated TUIC subscription from [0xRadikal/Free-v2ray-Configs](https://github.com/0xRadikal/Free-v2ray-Configs). The earlier free-vpn-sub URL was unavailable and has been disabled. All three active URLs are allowlisted in the Worker. Refreshes are bounded by a 1 MB response cap, a 12-second timeout and a maximum of 500 configurations per run. Stale rows are unpublished after 72 hours; failed source refreshes preserve the last known catalogue.
+The active upstream feeds are the public top-200 general and top-200 Shadowsocks subscriptions from [imnocrew/vpn-configs](https://github.com/imnocrew/vpn-configs), plus a dedicated TUIC subscription and a curated top-100 feed from [0xRadikal/Free-v2ray-Configs](https://github.com/0xRadikal/Free-v2ray-Configs). The top-100 feed is ranked by median delay after three independent successful proxied requests. Its entries receive higher catalogue priority while the feed remains fresh; Android-side checks and full tunnel egress verification remain authoritative because upstream tests run from a different network. The earlier free-vpn-sub URL was unavailable and has been disabled. All four active URLs are allowlisted in the Worker. The upstream repository publishes its source under the MIT license; FreeRoute fetches the live feed by URL and does not commit its configuration entries. Refreshes are bounded by a 1 MB response cap, a 12-second timeout and a maximum of 500 configurations per run. Stale rows are unpublished after 72 hours; failed source refreshes preserve the last known catalogue.
 
 The upstream maintainer's own README warns that public server operators can observe traffic. Free configurations are untrusted; do not use them for banking or sensitive accounts.
 

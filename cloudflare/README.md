@@ -6,7 +6,7 @@ FreeRoute uses its own Cloudflare Worker and D1 database. It does not share or m
 
 - Worker: `freeroute-api`
 - D1 database: `freeroute-db`
-- Scheduled refresh: hourly at minute 17 UTC
+- Scheduled refresh: every 15 minutes
 - Binding: `DB`
 
 ## Endpoints
@@ -18,7 +18,7 @@ The catalogue returns only published configurations. It is cached for 30 seconds
 
 ## Source ingestion
 
-The source registry uses three allowlisted public feeds: the general top-200 and top-200 Shadowsocks feeds from [imnocrew/vpn-configs](https://github.com/imnocrew/vpn-configs), plus a dedicated TUIC feed from [0xRadikal/Free-v2ray-Configs](https://github.com/0xRadikal/Free-v2ray-Configs). Refresh accepts only exact allowlisted URLs, reads at most 1 MB per source, uses a 12-second timeout, parses supported public URI schemes, deduplicates by SHA-256, and preserves last-known-good rows when an upstream refresh fails. Refresh diagnostics are available from `/api/v1/status`. Add sources only after reviewing their provenance, update cadence, and publication terms.
+The source registry uses four allowlisted public feeds: the general top-200 and top-200 Shadowsocks feeds from [imnocrew/vpn-configs](https://github.com/imnocrew/vpn-configs), a dedicated TUIC feed, and the curated top-100 feed from [0xRadikal/Free-v2ray-Configs](https://github.com/0xRadikal/Free-v2ray-Configs). The upstream top-100 feed is ranked by its median delay after three independent successful proxied requests. The upstream repository is MIT-licensed; FreeRoute fetches the published feed at runtime and attributes the source rather than copying its configuration data into this repository. FreeRoute gives fresh entries from this feed higher catalogue priority, but still probes and verifies every candidate on the Android device; upstream test results are not a guarantee for the user's network. Refresh accepts only exact allowlisted URLs, reads at most 1 MB per source, uses a 12-second timeout, parses supported public URI schemes, deduplicates by SHA-256, and preserves last-known-good rows when an upstream refresh fails. Refresh diagnostics are available from `/api/v1/status`. Add sources only after reviewing their provenance, update cadence, and publication terms.
 
 Supported URI schemes currently indexed: VLESS, VMess, Trojan, Shadowsocks, Hysteria2, and TUIC.
 
