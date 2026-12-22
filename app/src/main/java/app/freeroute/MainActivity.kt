@@ -138,7 +138,7 @@ private fun FreeRouteApp() {
                             reachable += server to result.latencyMs
                             if (index >= 0) visibleServers[index] = ScannedServer(
                                 server, if (result.latencyMs > 400) ProbeState.SLOW else ProbeState.REACHABLE,
-                                result.latencyMs, detail = "اتصال TCP به میزبان برقرار شد")
+                                result.latencyMs, detail = "پورت TCP پاسخ داد؛ تونل VPN هنوز تست نشده است")
                             addEvent("پاسخ سرور دریافت شد",
                                 "${server.label ?: server.id.take(8)} · ${result.latencyMs} ms", EventKind.SUCCESS)
                         } else {
@@ -168,7 +168,7 @@ private fun FreeRouteApp() {
                             { if (it.pingMs == null) 2 else if (it.pingMs > 400) 1 else 0 },
                             { it.pingMs ?: Long.MAX_VALUE }))
                         isScanning = false
-                        addEvent("سرور مناسب پیدا شد",
+                        addEvent("کاندید قابل دسترس پیدا شد",
                             "${best.first.label ?: best.first.id.take(8)} · ${best.second} ms",
                             EventKind.SUCCESS)
                         break
@@ -410,7 +410,7 @@ private fun ServerRow(item: ScannedServer, selected: Boolean, onClick: () -> Uni
     val (label, color) = when (item.state) {
         ProbeState.WAITING -> "در انتظار تست" to MaterialTheme.colorScheme.onSurfaceVariant
         ProbeState.TESTING -> "در حال تست…" to MaterialTheme.colorScheme.primary
-        ProbeState.REACHABLE -> "قابل دسترس" to Color(0xFF2E7D32)
+        ProbeState.REACHABLE -> "پورت پاسخ داد" to Color(0xFF2E7D32)
         ProbeState.SLOW -> "پینگ بالاتر از ۴۰۰" to Color(0xFFB26A00)
         ProbeState.FAILED -> "بدون پاسخ" to MaterialTheme.colorScheme.error
         ProbeState.UDP_UNVERIFIED -> "نیازمند تست تونل UDP" to MaterialTheme.colorScheme.onSurfaceVariant
