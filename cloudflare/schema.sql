@@ -7,6 +7,9 @@ CREATE TABLE IF NOT EXISTS sources (
   source_type TEXT NOT NULL,
   is_enabled INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1)),
   last_fetched_at TEXT,
+  last_attempted_at TEXT,
+  last_error TEXT,
+  last_config_count INTEGER,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
