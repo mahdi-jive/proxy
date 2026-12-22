@@ -12,7 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -68,7 +68,7 @@ private fun FreeRouteApp() {
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier.padding(end = 16.dp)
                         ) {
-                            Text("آفلاین", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            Text("VPN قطع است", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 fontSize = 11.sp)
                         }
                     }
@@ -124,7 +124,7 @@ private fun FreeRouteApp() {
                 }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Terminal, contentDescription = null,
+                        Icon(Icons.Default.List, contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary)
                         Text("گزارش فعالیت", modifier = Modifier.padding(start = 8.dp),
                             fontWeight = FontWeight.SemiBold,
