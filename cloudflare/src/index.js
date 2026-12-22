@@ -8,7 +8,7 @@ const MAX_CONFIGS = 500;
 const SCHEMES = new Set(["vless:", "vmess:", "trojan:", "ss:", "shadowsocks:", "hysteria2:", "hy2:", "tuic:"]);
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type"
 };
 
@@ -45,6 +45,28 @@ async function readBounded(response, maxBytes) {
     offset += chunk.byteLength;
   }
   return output;
+}
+
+async function readRequestBounded(request, maxBytes) {
+  if (!request.body) return 0;
+  const reader = request.body.getReader();
+  let total = 0;
+  while (true) {
+    const part = await reader.read();
+    if (part.done) break;
+    total += part.value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new Error("payload_too_large");
+    }
+  }
+  return total;
+}
+
+function speedTestBytes(value, fallback = 1000000) {
+  const parsed = Number(value ?? fallback);
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > 2000000) return null;
+  return parsed;
 }
 
 function parseSubscription(raw) {
@@ -164,6 +186,51 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+    if (url.pathname === "/api/v1/quality/ping") {
+      if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405, { Allow: "GET, OPTIONS" });
+      return json({
+        status: "ok",
+        client_ip: request.headers.get("CF-Connecting-IP"),
+        country: request.cf?.country ?? null,
+        colo: request.cf?.colo ?? null,
+        server_time: Date.now()
+      }, 200, { "Cache-Control": "no-store" });
+    }
+
+    if (url.pathname === "/api/v1/quality/down") {
+      if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405, { Allow: "GET, OPTIONS" });
+      const bytes = speedTestBytes(url.searchParams.get("bytes"));
+      if (bytes === null) return json({ error: "invalid_bytes", max_bytes: 2000000 }, 400);
+      const body = new Uint8Array(bytes);
+      for (let offset = 0; offset < bytes; offset += 65536) {
+        crypto.getRandomValues(body.subarray(offset, Math.min(offset + 65536, bytes)));
+      }
+      return new Response(body, {
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "Content-Length": String(bytes),
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff"
+        }
+      });
+    }
+
+    if (url.pathname === "/api/v1/quality/up") {
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405, { Allow: "POST, OPTIONS" });
+      const bytes = speedTestBytes(url.searchParams.get("bytes"), 0);
+      if (bytes === null) return json({ error: "invalid_bytes", max_bytes: 2000000 }, 400);
+      const contentLength = Number(request.headers.get("Content-Length") || "0");
+      if (contentLength > 2000000) return json({ error: "payload_too_large", max_bytes: 2000000 }, 413);
+      const startedAt = Date.now();
+      try {
+        const receivedBytes = await readRequestBounded(request, 2000000);
+        if (receivedBytes !== bytes) return json({ error: "size_mismatch", expected_bytes: bytes, received_bytes: receivedBytes }, 400);
+        return json({ received_bytes: receivedBytes, elapsed_ms: Date.now() - startedAt }, 200, { "Cache-Control": "no-store" });
+      } catch (error) {
+        return json({ error: error?.message === "payload_too_large" ? "payload_too_large" : "upload_failed" }, 413);
+      }
+    }
+
     if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405, { Allow: "GET, OPTIONS" });
 
     if (url.pathname === "/api/v1/health") {
