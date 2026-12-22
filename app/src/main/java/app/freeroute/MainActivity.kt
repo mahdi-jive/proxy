@@ -221,6 +221,16 @@ private fun FreeRouteApp() {
         }
     }
 
+    val vpnPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()) { result ->
+        val config = pendingConfig
+        if (result.resultCode == Activity.RESULT_OK && !config.isNullOrBlank()) {
+            FreerouteVpnService.sendConnect(context, config)
+            addEvent("درخواست اتصال ارسال شد", "در حال راه‌اندازی موتور VPN")
+        } else addEvent("مجوز VPN صادر نشد", "برای اتصال باید مجوز اندروید را تأیید کنید.", EventKind.WARNING)
+        pendingConfig = null
+    }
+
     fun requestVpnConnection() {
         val server = servers.firstOrNull { it.id == selectedServerId }
             ?: visibleServers.firstOrNull { it.server.id == selectedServerId }?.server
@@ -241,16 +251,6 @@ private fun FreeRouteApp() {
             FreerouteVpnService.sendConnect(context, config)
             addEvent("درخواست اتصال ارسال شد", "در حال راه‌اندازی موتور VPN")
         } else vpnPermissionLauncher.launch(permission)
-    }
-
-    val vpnPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()) { result ->
-        val config = pendingConfig
-        if (result.resultCode == Activity.RESULT_OK && !config.isNullOrBlank()) {
-            FreerouteVpnService.sendConnect(context, config)
-            addEvent("درخواست اتصال ارسال شد", "در حال راه‌اندازی موتور VPN")
-        } else addEvent("مجوز VPN صادر نشد", "برای اتصال باید مجوز اندروید را تأیید کنید.", EventKind.WARNING)
-        pendingConfig = null
     }
 
     DisposableEffect(context) {
