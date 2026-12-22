@@ -3,9 +3,9 @@
 ## Components
 
 - **Android app:** Kotlin, Jetpack Compose, Android VpnService, local event stream.
-- **VPN runtime:** sing-box/libbox integration is planned. It is not included in the initial UI foundation.
-- **Cloudflare Worker:** public read-only API for curated server metadata and health status.
-- **D1:** structured source, server and health-check metadata.
+- **VPN runtime:** sing-box/libbox is the selected engine, but its Android native integration is not yet included in the APK.
+- **Cloudflare Worker:** public read-only API for the server catalogue and source-refresh diagnostics; scheduled ingestion is configured.
+- **D1:** structured source, server and health-check metadata; initial catalogue currently contains 400 public configs.
 - **KV / Workers Cache:** read-heavy response caching where appropriate.
 
 ## Trust boundaries
