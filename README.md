@@ -17,6 +17,15 @@ This repository starts the Android UI and engineering foundation. It is **not ye
 
 See [Architecture](docs/ARCHITECTURE.md), [Activity events](docs/ACTIVITY-EVENTS.md), and [Roadmap](docs/ROADMAP.md).
 
+## Cloudflare API
+
+The catalogue API is deployed at:
+
+- Health: https://freeroute-api.buildordev.workers.dev/api/v1/health
+- Servers: https://freeroute-api.buildordev.workers.dev/api/v1/servers
+
+The Worker uses a dedicated D1 database and an hourly scheduled source refresh. It is separate from other Cloudflare projects in the account.
+
 ## Build
 
 Open the project in Android Studio (JDK 17, Android SDK 35) and run the `app` configuration.
