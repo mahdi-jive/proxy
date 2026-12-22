@@ -1,5 +1,6 @@
 const ALLOWED_SOURCES = new Set([
-  "https://raw.githubusercontent.com/sakazxc1400-creator/free-vpn-sub/data/output/sub.txt"
+  "https://raw.githubusercontent.com/imnocrew/vpn-configs/master/top200.txt",
+  "https://raw.githubusercontent.com/imnocrew/vpn-configs/master/top200-ss.txt"
 ]);
 const MAX_SOURCE_BYTES = 1000000;
 const MAX_CONFIGS = 500;
@@ -119,7 +120,7 @@ async function refreshSources(env) {
           INSERT INTO servers (
             id, config_hash, protocol, country_code, label, config_uri,
             is_published, priority, first_seen_at, last_seen_at, updated_at
-          ) VALUES (?, ?, ?, NULL, ?, ?, 1, 0, ?, ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?, ?, ?)
           ON CONFLICT(config_hash) DO UPDATE SET
             protocol = excluded.protocol,
             label = COALESCE(excluded.label, servers.label),
@@ -127,7 +128,7 @@ async function refreshSources(env) {
             is_published = 1,
             last_seen_at = excluded.last_seen_at,
             updated_at = excluded.updated_at
-        `).bind(id, digest, protocolOf(uri), safeLabel(uri), uri, timestamp, timestamp, timestamp).run();
+        `).bind(id, digest, protocolOf(uri), countryCodeOf(uri), safeLabel(uri), uri, timestamp, timestamp, timestamp).run();
 
         await env.DB.prepare(`
           INSERT INTO source_servers (source_id, server_id, first_seen_at, last_seen_at)
