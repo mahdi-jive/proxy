@@ -1,0 +1,12 @@
+name = "freeroute-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-22"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "freeroute-db"
+database_id = "85314a55-a585-4117-8c6a-fbb36f713beb"
+
+[triggers]
+crons = ["17 * * * *"]
