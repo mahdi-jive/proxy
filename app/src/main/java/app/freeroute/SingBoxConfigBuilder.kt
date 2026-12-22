@@ -164,7 +164,7 @@ object SingBoxConfigBuilder {
         query["type"] = network
         query["path"] = data.optString("path")
         query["host"] = data.optString("host")
-        query["serviceName"] = data.optString("path")
+        query["servicename"] = data.optString("path")
 
         val outbound = JSONObject()
             .put("type", "vmess").put("server", host).put("server_port", port)
@@ -192,7 +192,7 @@ object SingBoxConfigBuilder {
         val tls = JSONObject()
             .put("enabled", true)
             .put("server_name", query["sni"]?.takeIf { it.isNotBlank() } ?: host)
-            .put("insecure", query["allowInsecure"] == "1" || query["insecure"] == "1")
+            .put("insecure", query["allowinsecure"] == "1" || query["insecure"] == "1")
         query["fp"]?.takeIf { it.isNotBlank() }?.let {
             tls.put("utls", JSONObject().put("enabled", true).put("fingerprint", it))
         }
@@ -217,7 +217,7 @@ object SingBoxConfigBuilder {
                     .put("path", query["path"] ?: "/").put("headers", headers))
             }
             "grpc" -> outbound.put("transport", JSONObject().put("type", "grpc")
-                .put("service_name", query["serviceName"] ?: query["servicename"] ?: ""))
+                .put("service_name", query["servicename"] ?: ""))
             "httpupgrade" -> outbound.put("transport", JSONObject().put("type", "httpupgrade")
                 .put("host", query["host"] ?: "").put("path", query["path"] ?: "/"))
             "h2", "http" -> throw IllegalArgumentException("HTTP/2 transport is not supported by this adapter yet")
