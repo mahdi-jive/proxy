@@ -80,6 +80,10 @@ private fun FreeRouteApp() {
         }
     }
 
+    LaunchedEffect(Unit) {
+        refreshServers()
+    }
+
     MaterialTheme {
         Scaffold(
             topBar = {
