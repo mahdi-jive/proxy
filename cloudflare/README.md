@@ -6,7 +6,7 @@ FreeRoute uses its own Cloudflare Worker and D1 database. It does not share or m
 
 - Worker: `freeroute-api`
 - D1 database: `freeroute-db`
-- Scheduled refresh: hourly at minute 17 UTC
+- Scheduled refresh: every 15 minutes
 - Binding: `DB`
 
 ## Endpoints
@@ -18,7 +18,7 @@ The catalogue returns only published configurations. It is cached for 30 seconds
 
 ## Source ingestion
 
-The source registry uses three allowlisted public feeds: the general top-200 and top-200 Shadowsocks feeds from [imnocrew/vpn-configs](https://github.com/imnocrew/vpn-configs), plus a dedicated TUIC feed from [0xRadikal/Free-v2ray-Configs](https://github.com/0xRadikal/Free-v2ray-Configs). Refresh accepts only exact allowlisted URLs, reads at most 1 MB per source, uses a 12-second timeout, parses supported public URI schemes, deduplicates by SHA-256, and preserves last-known-good rows when an upstream refresh fails. Refresh diagnostics are available from `/api/v1/status`. Add sources only after reviewing their provenance, update cadence, and publication terms.
+The source registry uses four allowlisted public feeds: the general top-200 and top-200 Shadowsocks feeds from [imnocrew/vpn-configs](https://github.com/imnocrew/vpn-configs), plus the verified Top 100 feed and a dedicated TUIC feed from [0xRadikal/Free-v2ray-Configs](https://github.com/0xRadikal/Free-v2ray-Configs). The Top 100 feed is published as plain share URIs, sorted by median delay, and its upstream project states that each entry passed three real proxied-request checks. The upstream repository is MIT-licensed; FreeRoute fetches the published feed at runtime and does not copy its configuration data into this repository. Refresh accepts only exact allowlisted URLs, reads at most 1 MB per source, uses a 12-second timeout, parses supported public URI schemes, deduplicates by SHA-256, and preserves last-known-good rows when an upstream refresh fails. Refresh diagnostics are available from `/api/v1/status`. The 0xRadikal repository's MIT license is retained as upstream attribution; its public feed is consumed by URL rather than copied into this repository. Add sources only after reviewing their provenance, update cadence, and publication terms.
 
 Supported URI schemes currently indexed: VLESS, VMess, Trojan, Shadowsocks, Hysteria2, and TUIC.
 
