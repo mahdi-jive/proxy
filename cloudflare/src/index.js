@@ -77,7 +77,7 @@ function safeLabel(uri) {
 }
 
 function countryCodeOf(uri) {
-  const match = (safeLabel(uri) || "").match(/^\\[([A-Z]{2})\\]/);
+  const match = (safeLabel(uri) || "").match(/^\[([A-Z]{2})\]/);
   return match ? match[1] : null;
 }
 
