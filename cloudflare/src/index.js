@@ -17,13 +17,41 @@ function json(data, status = 200, headers = {}) {
   });
 }
 
+async function readBounded(response, maxBytes) {
+  if (!response.body) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength > maxBytes) throw new Error("source_too_large");
+    return bytes;
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const part = await reader.read();
+    if (part.done) break;
+    total += part.value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new Error("source_too_large");
+    }
+    chunks.push(part.value);
+  }
+  const output = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return output;
+}
+
 function parseSubscription(raw) {
   const value = raw.trim();
   if (!value) return [];
   let decoded = value;
   if (!/^(vless|vmess|trojan|ss|shadowsocks|hysteria2|hy2|tuic):/i.test(value)) {
     try {
-      decoded = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
+      decoded = atob(value.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/"));
     } catch {
       decoded = value;
     }
@@ -61,18 +89,27 @@ async function refreshSources(env) {
     if (!ALLOWED_SOURCES.has(source.source_url)) continue;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
+    const attemptedAt = new Date().toISOString();
+    await env.DB.prepare("UPDATE sources SET last_attempted_at = ?, last_error = NULL WHERE id = ?")
+      .bind(attemptedAt, source.id).run();
     try {
       const response = await fetch(source.source_url, {
         headers: { "User-Agent": "FreeRoute-SourceIndexer/0.1", "Accept": "text/plain" },
         signal: controller.signal,
         redirect: "error"
       });
-      if (!response.ok) continue;
+      if (!response.ok) {
+        await env.DB.prepare("UPDATE sources SET last_error = ? WHERE id = ?")
+          .bind("http_" + response.status, source.id).run();
+        continue;
+      }
       const length = Number(response.headers.get("content-length") || "0");
-      if (length > MAX_SOURCE_BYTES) continue;
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength > MAX_SOURCE_BYTES) continue;
-
+      if (length > MAX_SOURCE_BYTES) {
+        await env.DB.prepare("UPDATE sources SET last_error = ? WHERE id = ?")
+          .bind("source_too_large", source.id).run();
+        continue;
+      }
+      const bytes = await readBounded(response, MAX_SOURCE_BYTES);
       const configs = parseSubscription(new TextDecoder().decode(bytes));
       const timestamp = new Date().toISOString();
       for (const uri of configs) {
@@ -98,9 +135,12 @@ async function refreshSources(env) {
           ON CONFLICT(source_id, server_id) DO UPDATE SET last_seen_at = excluded.last_seen_at
         `).bind(source.id, id, timestamp, timestamp).run();
       }
-      await env.DB.prepare("UPDATE sources SET last_fetched_at = ? WHERE id = ?")
-        .bind(timestamp, source.id).run();
-    } catch {
+      await env.DB.prepare("UPDATE sources SET last_fetched_at = ?, last_config_count = ?, last_error = ? WHERE id = ?")
+        .bind(timestamp, configs.length, configs.length === 0 ? "no_supported_configs" : null, source.id).run();
+    } catch (error) {
+      const reason = error && error.message === "source_too_large" ? "source_too_large" : "refresh_failed";
+      await env.DB.prepare("UPDATE sources SET last_error = ? WHERE id = ?")
+        .bind(reason, source.id).run();
       // Preserve last-known-good rows if the upstream source is temporarily unavailable.
     } finally {
       clearTimeout(timeout);
@@ -120,6 +160,22 @@ export default {
 
     if (url.pathname === "/api/v1/health") {
       return json({ status: "ok", service: "freeroute-api", version: 1 });
+    }
+
+    if (url.pathname === "/api/v1/status") {
+      try {
+        const [sources, count] = await Promise.all([
+          env.DB.prepare("SELECT id, name, last_attempted_at, last_fetched_at, last_error, last_config_count FROM sources").all(),
+          env.DB.prepare("SELECT COUNT(*) AS count FROM servers WHERE is_published = 1").first()
+        ]);
+        return json({
+          sources: sources.results,
+          published_server_count: count?.count ?? 0,
+          generated_at: new Date().toISOString()
+        });
+      } catch {
+        return json({ error: "status_unavailable" }, 503);
+      }
     }
 
     if (url.pathname === "/api/v1/servers") {
