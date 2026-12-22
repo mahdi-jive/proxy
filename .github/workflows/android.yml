@@ -25,12 +25,13 @@ jobs:
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Build debug APK
-        run: gradle assembleDebug
+        run: gradle --stacktrace testDebugUnitTest assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: freeroute-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
       - name: Smoke test deployed catalogue API
         run: |
           API_BASE_URL="https://freeroute-api.buildordev.workers.dev"
