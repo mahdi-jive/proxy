@@ -41,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.net.HttpURLConnection
@@ -152,7 +153,14 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
             server.startOrReloadService(config, createOverrideOptions())
             publishEvent("CONNECTED", "موتور VPN فعال شد؛ در حال بررسی عبور واقعی ترافیک")
             updateNotification("VPN فعال است")
-            serviceScope.launch { runQualityTests() }
+            serviceScope.launch {
+                if (!runQualityTests()) {
+                    publishEvent("TUNNEL_NO_INTERNET", "تونل برقرار شد اما اینترنت از داخل آن تأیید نشد")
+                    stopTunnel()
+                } else {
+                    monitorTunnelHealth()
+                }
+            }
         } catch (error: Throwable) {
             Log.e(TAG, "Failed to start VPN", error)
             publishEvent("ERROR", error.message ?: "خطا در راه‌اندازی VPN")
@@ -441,30 +449,41 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
         }
     }
 
-    private suspend fun runQualityTests() {
+    /**
+     * A successful HTTPS request made after the TUN interface is established verifies
+     * usable egress through the VPN. The public IP comparison is diagnostic only:
+     * some providers legitimately use the same egress address.
+     */
+    private suspend fun runQualityTests(): Boolean {
+        publishEvent("INFO", "در حال تأیید اینترنت از داخل تونل VPN")
+        val first = try {
+            readEgressInfo()
+        } catch (error: Throwable) {
+            Log.w(TAG, "VPN egress verification failed", error)
+            null
+        }
+        if (first == null) return false
+
+        val baselineIp = directExitIp
+        if (!baselineIp.isNullOrBlank() && baselineIp == first.clientIp) {
+            publishEvent("WARNING", "درخواست اینترنت پاسخ داد، اما IP خروجی با قبل از اتصال یکسان است")
+        }
+        publishEvent(
+            "INTERNET_VERIFIED",
+            "اینترنت از داخل تونل تأیید شد${first.country?.let { "؛ کشور خروجی: $it" } ?: ""} · IP: ${first.clientIp}"
+        )
+
+        // Quality measurements are supplementary. A failed speed test must not
+        // invalidate an otherwise verified VPN connection.
         try {
-            val baselineIp = directExitIp
-            if (baselineIp.isNullOrBlank()) {
-                publishEvent("WARNING", "آدرس خروج پیش از اتصال قابل تشخیص نبود؛ تست سرعت اجرا نشد")
-                return
-            }
-
-            publishEvent("INFO", "در حال بررسی IP خروجی تونل")
-            val first = readEgressInfo()
-            if (first == null || first.clientIp == baselineIp) {
-                publishEvent("WARNING", "تونل فعال است، اما تغییر IP خروجی تأیید نشد؛ نتیجه تست سرعت قابل اتکا نیست")
-                return
-            }
-            publishEvent("SUCCESS", "عبور ترافیک از VPN تأیید شد${first.country?.let { "؛ کشور خروجی: $it" } ?: ""}")
-
-            publishEvent("PING", "در حال تست پینگ HTTP")
+            publishEvent("PING", "در حال اندازه‌گیری تأخیر HTTPS")
             val pingSamples = mutableListOf(first.elapsedMs)
             repeat(2) {
-                val sample = readEgressInfo() ?: error("پاسخ تست پینگ دریافت نشد")
+                val sample = readEgressInfo() ?: error("پاسخ تست تأخیر دریافت نشد")
                 pingSamples += sample.elapsedMs
             }
             val ping = pingSamples.sorted()[pingSamples.size / 2]
-            publishEvent("PING", "پینگ HTTP: ${ping.toLong()} ms")
+            publishEvent("PING", "تأخیر HTTPS: ${ping.toLong()} ms")
 
             publishEvent("DOWNLOAD", "در حال تست دانلود")
             val downloadBytes = 1_000_000
@@ -526,6 +545,31 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
         } catch (error: Throwable) {
             Log.w(TAG, "Network quality test failed", error)
             publishEvent("WARNING", error.message ?: "تست کیفیت اتصال کامل نشد")
+        }
+        return true
+    }
+
+    /**
+     * Re-check HTTPS egress periodically. Two consecutive failures avoid
+     * reconnecting on a single transient timeout.
+     */
+    private suspend fun monitorTunnelHealth() {
+        var consecutiveFailures = 0
+        while (activeConfig != null && !stopping) {
+            delay(15_000)
+            if (activeConfig == null || stopping) return
+            val healthy = runCatching { readEgressInfo() != null }.getOrDefault(false)
+            if (healthy) {
+                consecutiveFailures = 0
+            } else {
+                consecutiveFailures++
+                publishEvent("WARNING", "بررسی دوره‌ای اینترنت ناموفق بود ($consecutiveFailures/2)")
+                if (consecutiveFailures >= 2) {
+                    publishEvent("TUNNEL_NO_INTERNET", "ارتباط اینترنت از داخل تونل قطع شده؛ تلاش برای سرور جایگزین")
+                    stopTunnel()
+                    return
+                }
+            }
         }
     }
 
