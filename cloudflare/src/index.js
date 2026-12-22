@@ -76,6 +76,12 @@ function safeLabel(uri) {
   } catch { return null; }
 }
 
+function countryCodeOf(uri) {
+  const match = (safeLabel(uri) || "").match(/^\\[([A-Z]{2})\\]/);
+  return match ? match[1] : null;
+}
+
+
 async function hash(value) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(bytes)].map(x => x.toString(16).padStart(2, "0")).join("");
