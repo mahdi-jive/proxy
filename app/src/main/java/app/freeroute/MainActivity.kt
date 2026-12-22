@@ -59,16 +59,6 @@ private fun FreeRouteApp() {
     val context = LocalContext.current
     var pendingConfig by remember { mutableStateOf<String?>(null) }
     var vpnState by remember { mutableStateOf("DISCONNECTED") }
-    val vpnPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val config = pendingConfig
-        if (result.resultCode == Activity.RESULT_OK && !config.isNullOrBlank()) {
-            FreerouteVpnService.sendConnect(context, config)
-            addPendingConnectEvent()
-        } else {
-            addPendingPermissionDeniedEvent()
-        }
-        pendingConfig = null
-    }
     val events = remember {
         mutableStateListOf(ActivityEvent(
             now(), "برنامه آماده است",
@@ -87,6 +77,16 @@ private fun FreeRouteApp() {
 
     fun addPendingConnectEvent() = addEvent("درخواست اتصال ارسال شد", "در حال راه‌اندازی موتور VPN", EventKind.INFO)
     fun addPendingPermissionDeniedEvent() = addEvent("مجوز VPN صادر نشد", "برای اتصال باید درخواست مجوز اندروید را تأیید کنید.", EventKind.WARNING)
+    val vpnPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val config = pendingConfig
+        if (result.resultCode == Activity.RESULT_OK && !config.isNullOrBlank()) {
+            FreerouteVpnService.sendConnect(context, config)
+            addPendingConnectEvent()
+        } else {
+            addPendingPermissionDeniedEvent()
+        }
+        pendingConfig = null
+    }
 
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
