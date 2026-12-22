@@ -15,11 +15,11 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {
-        debug { buildConfigField("String", "API_BASE_URL", "\"https://example.invalid\"") }
+        debug { buildConfigField("String", "API_BASE_URL", "\"https://freeroute-api.buildordev.workers.dev\"") }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            buildConfigField("String", "API_BASE_URL", "\"https://example.invalid\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://freeroute-api.buildordev.workers.dev\"")
         }
     }
     compileOptions {
