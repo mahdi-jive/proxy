@@ -24,7 +24,17 @@ jobs:
           packages: platform-tools
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-${step}      - name: Build debug APK
+      - name: Inspect pinned libbox API
+        run: |
+          gradle :app:dependencies --configuration debugCompileClasspath
+          AAR="$(find ~/.gradle/caches/modules-2/files-2.1/com.github.singbox-libbox/libbox-android/1.14.10 -name '*.aar' | head -n 1)"
+          test -n "$AAR"
+          unzip -p "$AAR" classes.jar > /tmp/libbox-classes.jar
+          jar tf /tmp/libbox-classes.jar | grep '^io/nekohasekai/libbox/' | grep -E '(Libbox|PlatformInterface|CommandServer|SetupOptions|OverrideOptions|TunOptions|NetworkInterface|ConnectionOwner|SystemProxyStatus|StringIterator|StringBox|WIFIState|Notification|Bridge|PlatformUser|ShellSession|DNSMode)' | head -n 100
+          for CLASS in Libbox PlatformInterface CommandServer CommandServerHandler SetupOptions OverrideOptions TunOptions NetworkInterfaceIterator NetworkInterface ConnectionOwner SystemProxyStatus StringIterator StringBox WIFIState Notification BridgeOptions BridgeSession PlatformUser ShellSession InterfaceUpdateListener NeighborUpdateListener; do
+            echo "===== $CLASS ====="
+            javap -classpath /tmp/libbox-classes.jar "io.nekohasekai.libbox.$CLASS" 2>&1 || true
+          done      - name: Build debug APK
         run: gradle testDebugUnitTest assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
