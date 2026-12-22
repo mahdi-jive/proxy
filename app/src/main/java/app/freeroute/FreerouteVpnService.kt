@@ -5,7 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
 import android.net.IpPrefix
-import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -238,16 +237,6 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
             }
         }
 
-        if (options.isHTTPProxyEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            builder.setHttpProxy(
-                ProxyInfo.buildDirectProxy(
-                    options.httpProxyServer,
-                    options.httpProxyServerPort,
-                    options.httpProxyBypassDomain.toList()
-                )
-            )
-        }
-
         val descriptor = builder.establish() ?: error("Android did not establish the VPN interface")
         tunDescriptor?.close()
         tunDescriptor = descriptor
@@ -261,9 +250,9 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
         destinationAddress: String,
         destinationPort: Int
     ): ConnectionOwner = ConnectionOwner().apply {
-        userId = -1
-        userName = ""
-        processPath = ""
+        setUserId(-1)
+        setUserName("")
+        setProcessPath("")
         setAndroidPackageNames(StringListIterator(emptyList()))
     }
 
@@ -275,17 +264,17 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
                 .filter { it.isUp && !it.isLoopback }
                 .map { network ->
                     NetworkInterface().apply {
-                        index = network.index
-                        mtu = runCatching { network.mtu }.getOrDefault(0)
-                        name = network.name
-                        addresses = StringListIterator(network.interfaceAddresses.mapNotNull { item ->
+                        setIndex(network.index)
+                        setMTU(runCatching { network.mtu }.getOrDefault(0))
+                        setName(network.name)
+                        setAddresses(StringListIterator(network.interfaceAddresses.mapNotNull { item ->
                             item.address?.hostAddress?.substringBefore('%')?.let { "$it/${item.networkPrefixLength}" }
-                        })
-                        flags = OsConstants.IFF_UP or OsConstants.IFF_RUNNING
-                        type = Libbox.InterfaceTypeOther
-                        dnsServer = StringListIterator(emptyList())
-                        gateway = StringListIterator(emptyList())
-                        metered = false
+                        }))
+                        setFlags(OsConstants.IFF_UP or OsConstants.IFF_RUNNING)
+                        setType(Libbox.InterfaceTypeOther)
+                        setDNSServer(StringListIterator(emptyList()))
+                        setGateway(StringListIterator(emptyList()))
+                        setMetered(false)
                     }
                 }
         }.getOrDefault(emptyList())
@@ -324,11 +313,7 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
         val config = activeConfig ?: return
         serviceScope.launch {
             runCatching {
-                commandServer?.startOrReloadService(config, OverrideOptions().apply {
-                    autoRedirect = false
-                    includePackage = StringListIterator(emptyList())
-                    excludePackage = StringListIterator(emptyList())
-                })
+                commandServer?.startOrReloadService(config, createOverrideOptions())
             }.onFailure {
                 publishEvent("ERROR", it.message ?: "بارگذاری مجدد ناموفق بود")
             }
@@ -336,13 +321,19 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
     }
 
     override fun getSystemProxyStatus(): SystemProxyStatus = SystemProxyStatus().apply {
-        available = false
-        enabled = false
+        setAvailable(false)
+        setEnabled(false)
     }
     override fun setSystemProxyEnabled(enabled: Boolean) {}
     override fun triggerNativeCrash() {}
     override fun writeDebugMessage(message: String) { Log.d(TAG, message) }
     override fun connectSSHAgent(): Int = -1
+
+    private fun createOverrideOptions() = OverrideOptions().apply {
+        setAutoRedirect(false)
+        setIncludePackage(StringListIterator(emptyList()))
+        setExcludePackage(StringListIterator(emptyList()))
+    }
 
     private fun publishEvent(state: String, message: String) {
         sendBroadcast(
