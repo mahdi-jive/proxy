@@ -73,6 +73,18 @@ private fun FreeRouteApp() {
     val repository = remember { ServerRepository() }
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("server_scanner", Context.MODE_PRIVATE) }
+    // Reset scanner state created by the old retry loop: it could blacklist every
+    // TCP server during a single scan, before the user ever tried a VPN tunnel.
+    remember(prefs) {
+        if (prefs.getInt("scanner_state_version", 0) < 2) {
+            prefs.edit().apply {
+                remove("blacklist")
+                prefs.all.keys.filter { it.startsWith("failures_") }.forEach(::remove)
+                putInt("scanner_state_version", 2)
+            }.apply()
+        }
+        true
+    }
     var pendingConfig by remember { mutableStateOf<String?>(null) }
     var vpnState by remember { mutableStateOf("DISCONNECTED") }
     var isRefreshing by remember { mutableStateOf(false) }
@@ -106,7 +118,7 @@ private fun FreeRouteApp() {
             visibleServers.clear()
             val blacklist = prefs.getStringSet("blacklist", emptySet()).orEmpty().toMutableSet()
             blacklistedCount = blacklist.size
-            val queue = ArrayDeque(source.filter { it.id !in blacklist }.distinctBy { it.id })
+            // Each server is probed once per scan. Failed entries naturally fall behind\n            // the next batch; counters accumulate across refreshes, not in a tight loop.\n            val queue = ArrayDeque(source.filter { it.id !in blacklist }.distinctBy { it.id })
             val udpCandidates = mutableListOf<ServerItem>()
             addEvent("بررسی هوشمند شروع شد", "حداکثر ۵ سرور هم‌زمان بررسی می‌شوند.", EventKind.INFO)
 
@@ -154,7 +166,7 @@ private fun FreeRouteApp() {
                                 blacklist += server.id
                                 prefs.edit().putStringSet("blacklist", blacklist).apply()
                                 blacklistedCount = blacklist.size
-                            } else queue.addLast(server)
+                            }
                             if (index >= 0) visibleServers[index] = ScannedServer(
                                 server, ProbeState.FAILED, failures = failures,
                                 detail = if (blacklistedNow) "۵ بار ناموفق؛ انتقال به لیست سیاه"
