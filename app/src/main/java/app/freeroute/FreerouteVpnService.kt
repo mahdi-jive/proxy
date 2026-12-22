@@ -279,7 +279,7 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
                         setMTU(runCatching { network.mtu }.getOrDefault(0))
                         setName(network.name)
                         setAddresses(StringListIterator(network.interfaceAddresses.mapNotNull { item ->
-                            item.address()?.hostAddress?.substringBefore('%')?.let { "$it/${item.networkPrefixLength}" }
+                            item.address?.hostAddress?.substringBefore('%')?.let { "$it/${item.networkPrefixLength}" }
                         }))
                         setFlags(OsConstants.IFF_UP or OsConstants.IFF_RUNNING)
                         setType(Libbox.InterfaceTypeOther)
