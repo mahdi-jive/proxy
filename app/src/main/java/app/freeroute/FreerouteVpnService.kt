@@ -372,7 +372,7 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
                 return
             }
 
-            publishEvent("CONNECTING", "در حال بررسی IP خروجی تونل")
+            publishEvent("INFO", "در حال بررسی IP خروجی تونل")
             val first = readEgressInfo()
             if (first == null || first.clientIp == baselineIp) {
                 publishEvent("WARNING", "تونل فعال است، اما تغییر IP خروجی تأیید نشد؛ نتیجه تست سرعت قابل اتکا نیست")
