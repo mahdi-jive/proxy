@@ -110,22 +110,22 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
             if (!setupCompleted) synchronized(setupLock) {
                 if (!setupCompleted) {
                     val options = SetupOptions().apply {
-                        basePath = filesDir.absolutePath
-                        workingPath = working.absolutePath
-                        tempPath = cacheDir.absolutePath
-                        fixAndroidStack = false
-                        commandServerListenPort = 0
-                        commandServerSecret = ""
-                        logMaxLines = 1000
-                        debug = BuildConfig.DEBUG
-                        crashReportSource = "FreeRoute"
-                        appVersion = BuildConfig.VERSION_CODE.toString()
-                        appMarketingVersion = BuildConfig.VERSION_NAME
-                        oomKillerEnabled = false
-                        oomKillerDisabled = true
-                        oomMemoryLimit = 0L
-                        powerReportEnabled = false
-                        platformMetadata = "{\"app\":\"FreeRoute\",\"platform\":\"Android\"}"
+                        setBasePath(filesDir.absolutePath)
+                        setWorkingPath(working.absolutePath)
+                        setTempPath(cacheDir.absolutePath)
+                        setFixAndroidStack(false)
+                        setCommandServerListenPort(0)
+                        setCommandServerSecret("")
+                        setLogMaxLines(1000)
+                        setDebug(BuildConfig.DEBUG)
+                        setCrashReportSource("FreeRoute")
+                        setAppVersion(BuildConfig.VERSION_CODE.toString())
+                        setAppMarketingVersion(BuildConfig.VERSION_NAME)
+                        setOomKillerEnabled(false)
+                        setOomKillerDisabled(true)
+                        setOomMemoryLimit(0L)
+                        setPowerReportEnabled(false)
+                        setPlatformMetadata("{\"app\":\"FreeRoute\",\"platform\":\"Android\"}")
                     }
                     Libbox.setup(options)
                     setupCompleted = true
@@ -136,11 +136,7 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
             commandServer = server
             server.start()
             publishEvent("CONNECTING", "در حال ایجاد تونل امن اندروید")
-            server.startOrReloadService(config, OverrideOptions().apply {
-                autoRedirect = false
-                includePackage = StringListIterator(emptyList())
-                excludePackage = StringListIterator(emptyList())
-            })
+            server.startOrReloadService(config, createOverrideOptions())
             publishEvent("CONNECTED", "موتور VPN فعال شد؛ تونل اندروید برقرار است")
             updateNotification("VPN فعال است")
         } catch (error: Throwable) {
