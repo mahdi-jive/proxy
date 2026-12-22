@@ -17,7 +17,7 @@ The Worker was deployed independently and does not modify the existing Movie Lib
 
 ### Source policy
 
-The active upstream feeds are the public top-200 general and top-200 Shadowsocks subscriptions from [imnocrew/vpn-configs](https://github.com/imnocrew/vpn-configs). The earlier free-vpn-sub URL was unavailable and has been disabled. It is allowlisted in the Worker. Refreshes are bounded by a 1 MB response cap, a 12-second timeout and a maximum of 500 configurations per run. Stale rows are unpublished after 72 hours; failed source refreshes preserve the last known catalogue.
+The active upstream feeds are the public top-200 general and top-200 Shadowsocks subscriptions from [imnocrew/vpn-configs](https://github.com/imnocrew/vpn-configs), plus a dedicated TUIC subscription from [0xRadikal/Free-v2ray-Configs](https://github.com/0xRadikal/Free-v2ray-Configs). The earlier free-vpn-sub URL was unavailable and has been disabled. All three active URLs are allowlisted in the Worker. Refreshes are bounded by a 1 MB response cap, a 12-second timeout and a maximum of 500 configurations per run. Stale rows are unpublished after 72 hours; failed source refreshes preserve the last known catalogue.
 
 The upstream maintainer's own README warns that public server operators can observe traffic. Free configurations are untrusted; do not use them for banking or sensitive accounts.
 
