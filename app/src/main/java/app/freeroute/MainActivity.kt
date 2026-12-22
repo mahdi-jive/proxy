@@ -319,7 +319,6 @@ private fun FreeRouteApp() {
                     "CONNECTED" -> vpnState = "VERIFYING"
                     "INTERNET_VERIFIED" -> {
                         vpnState = "CONNECTED"
-                        autoConnectActive = false
                         selectedServerId?.let { id ->
                             prefs.edit().putInt("vpn_failures_$id", 0).apply()
                         }
@@ -342,8 +341,12 @@ private fun FreeRouteApp() {
                         }
                     }
                     "DISCONNECTED" -> {
-                        if (!autoConnectActive) vpnState = "DISCONNECTED"
-                        else if (!retryPending) vpnState = "CONNECTING"
+                        if (!autoConnectActive) {
+                            vpnState = "DISCONNECTED"
+                        } else {
+                            vpnState = "CONNECTING"
+                            scheduleNextAutoServer("تونل VPN به‌صورت غیرمنتظره قطع شد")
+                        }
                     }
                 }
                 val kind = when (state) {
