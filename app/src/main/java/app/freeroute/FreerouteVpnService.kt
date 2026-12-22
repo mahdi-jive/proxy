@@ -194,45 +194,45 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
 
     override fun openTun(options: TunOptions): Int {
         check(VpnService.prepare(this) == null) { "Android VPN permission is not granted" }
-        val builder = Builder().setSession("FreeRoute").setMtu(options.mtu)
+        val builder = Builder().setSession("FreeRoute").setMtu(options.getMTU())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
 
-        val ipv4Addresses = options.inet4Address.toList()
-        val ipv6Addresses = options.inet6Address.toList()
-        ipv4Addresses.forEach { builder.addAddress(it.address, it.prefix.toInt()) }
-        ipv6Addresses.forEach { builder.addAddress(it.address, it.prefix.toInt()) }
+        val ipv4Addresses = options.getInet4Address().toList()
+        val ipv6Addresses = options.getInet6Address().toList()
+        ipv4Addresses.forEach { builder.addAddress(it.address(), it.prefix().toInt()) }
+        ipv6Addresses.forEach { builder.addAddress(it.address(), it.prefix().toInt()) }
 
-        if (options.autoRoute) {
-            if (options.dnsMode.value != Libbox.DNSModeDisabled) {
-                options.dnsServerAddress.toList().forEach { builder.addDnsServer(it) }
+        if (options.getAutoRoute()) {
+            if (options.getDNSMode().value != Libbox.DNSModeDisabled) {
+                options.getDNSServerAddress().toList().forEach { builder.addDnsServer(it) }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val routes4 = options.inet4RouteAddress.toList()
+                val routes4 = options.getInet4RouteAddress().toList()
                 if (routes4.isNotEmpty()) routes4.forEach {
-                    builder.addRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix.toInt()))
+                    builder.addRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix().toInt()))
                 } else if (ipv4Addresses.isNotEmpty()) builder.addRoute("0.0.0.0", 0)
 
-                val routes6 = options.inet6RouteAddress.toList()
+                val routes6 = options.getInet6RouteAddress().toList()
                 if (routes6.isNotEmpty()) routes6.forEach {
                     builder.addRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix.toInt()))
                 } else if (ipv6Addresses.isNotEmpty()) builder.addRoute("::", 0)
 
-                options.inet4RouteExcludeAddress.toList().forEach {
+                options.getInet4RouteExcludeAddress().toList().forEach {
                     builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix.toInt()))
                 }
-                options.inet6RouteExcludeAddress.toList().forEach {
+                options.getInet6RouteExcludeAddress().toList().forEach {
                     builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix.toInt()))
                 }
             } else {
-                options.inet4RouteRange.toList().forEach { builder.addRoute(it.address, it.prefix.toInt()) }
-                options.inet6RouteRange.toList().forEach { builder.addRoute(it.address, it.prefix.toInt()) }
+                options.getInet4RouteRange().toList().forEach { builder.addRoute(it.address(), it.prefix().toInt()) }
+                options.getInet6RouteRange().toList().forEach { builder.addRoute(it.address, it.prefix.toInt()) }
             }
 
-            options.includePackage.toList().forEach { packageName ->
+            options.getIncludePackage().toList().forEach { packageName ->
                 runCatching { builder.addAllowedApplication(packageName) }
                     .onFailure { Log.w(TAG, "Could not allow package $packageName", it) }
             }
-            options.excludePackage.toList().forEach { packageName ->
+            options.getExcludePackage().toList().forEach { packageName ->
                 runCatching { builder.addDisallowedApplication(packageName) }
                     .onFailure { Log.w(TAG, "Could not exclude package $packageName", it) }
             }
