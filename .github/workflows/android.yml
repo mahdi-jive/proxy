@@ -7,6 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -48,3 +51,44 @@ jobs:
           head -c 32768 /dev/zero > /tmp/freeroute-upload.bin
           curl --fail --silent --show-error -X POST -H "Content-Type: application/octet-stream" --data-binary @/tmp/freeroute-upload.bin "$API_BASE_URL/api/v1/quality/up?bytes=32768" -o /tmp/freeroute-up.json
           python3 -c 'import json; d=json.load(open("/tmp/freeroute-up.json")); assert d.get("received_bytes") == 32768, d'
+
+  release:
+    name: Publish versioned release
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Calculate next patch version
+        id: version
+        shell: bash
+        run: |
+          git fetch --tags --force
+          latest="$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)"
+          if [[ -z "$latest" ]]; then
+            next="1.0.0"
+          else
+            version="${latest#v}"
+            IFS='.' read -r major minor patch <<< "$version"
+            next="$major.$minor.$((patch + 1))"
+          fi
+          echo "tag=v$next" >> "$GITHUB_OUTPUT"
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+      - name: Download APK artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: freeroute-debug-apk
+          path: release-apks
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: FreeRoute ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          files: release-apks/*.apk
+          fail_on_unmatched_files: true
