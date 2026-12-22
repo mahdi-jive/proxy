@@ -5,16 +5,16 @@
 - [x] Kotlin / Compose Android project.
 - [x] Minimal screen and typed activity event model.
 - [x] Document architecture and event semantics.
-- [ ] Verify debug APK build in GitHub Actions.
+- [x] Verify debug APK build in GitHub Actions.
 
 ## Phase 2 — Cloudflare API
 
-- [ ] Worker API contract and deployment.
-- [ ] D1 schema and migrations.
+- [x] Worker API contract and deployment.
+- [x] D1 schema and migrations.
 - [ ] Allowlisted public source registry.
-- [ ] Subscription/config parsers with size and timeout limits.
-- [ ] Deduplication and safe metadata publication.
-- [ ] Scheduled refresh and health metadata.
+- [x] Subscription/config parsers with size and timeout limits.
+- [x] Deduplication and safe metadata publication.
+- [x] Scheduled refresh configured; first scheduled invocation still needs runtime verification.
 - [ ] Rate limiting and abuse controls.
 
 ## Phase 3 — Real VPN runtime
