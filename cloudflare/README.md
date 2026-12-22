@@ -18,9 +18,9 @@ The catalogue returns only published configurations. It is cached for 30 seconds
 
 ## Source ingestion
 
-The initial source registry uses two public feeds from [imnocrew/vpn-configs](https://github.com/imnocrew/vpn-configs): the general top-200 feed and a separate top-200 Shadowsocks feed. Refresh accepts only exact allowlisted URLs, reads at most 1 MB per source, uses a 12-second timeout, parses supported public URI schemes, deduplicates by SHA-256, and preserves last-known-good rows when an upstream refresh fails. Refresh diagnostics are available from `/api/v1/status`. Add sources only after reviewing their provenance, update cadence, and publication terms.
+The source registry uses three allowlisted public feeds: the general top-200 and top-200 Shadowsocks feeds from [imnocrew/vpn-configs](https://github.com/imnocrew/vpn-configs), plus a dedicated TUIC feed from [0xRadikal/Free-v2ray-Configs](https://github.com/0xRadikal/Free-v2ray-Configs). Refresh accepts only exact allowlisted URLs, reads at most 1 MB per source, uses a 12-second timeout, parses supported public URI schemes, deduplicates by SHA-256, and preserves last-known-good rows when an upstream refresh fails. Refresh diagnostics are available from `/api/v1/status`. Add sources only after reviewing their provenance, update cadence, and publication terms.
 
-Supported URI schemes currently indexed: VLESS, VMess, Trojan, Shadowsocks, and Hysteria2. TUIC remains accepted by the parser if a future allowlisted source provides it.
+Supported URI schemes currently indexed: VLESS, VMess, Trojan, Shadowsocks, Hysteria2, and TUIC.
 
 ## Network testing boundaries
 
