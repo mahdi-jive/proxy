@@ -8,7 +8,7 @@
 - D1 binding: `DB`
 - Cron: `17 * * * *` (hourly, UTC)
 
-The Worker was deployed independently and does not modify the existing Movie Library Worker or database. The initial import populated 400 public configuration entries (200 general + 200 Shadowsocks).
+The Worker was deployed independently and does not modify the existing Movie Library Worker or database. The initial import populated 403 public configuration entries (200 general + 200 Shadowsocks + 3 TUIC).
 
 ### API checks
 
