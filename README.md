@@ -15,7 +15,7 @@ FreeRoute is a lightweight Android VPN client foundation with a minimal, live ac
 
 This repository starts the Android UI and engineering foundation. It is **not yet a working VPN client**: the native sing-box/libbox runtime, real server ingestion pipeline, and Cloudflare deployment still need to be implemented and tested. The UI must never report a successful VPN connection unless the underlying engine confirms that the tunnel is up.
 
-See [Architecture](docs/ARCHITECTURE.md), [Activity events](docs/ACTIVITY-EVENTS.md), and [Roadmap](docs/ROADMAP.md).
+See [Architecture](docs/ARCHITECTURE.md), [Activity events](docs/ACTIVITY-EVENTS.md), [Engine integration](docs/ENGINE-INTEGRATION.md), [Deployment](docs/DEPLOYMENT.md), and [Roadmap](docs/ROADMAP.md).
 
 ## Cloudflare API
 
