@@ -1,6 +1,6 @@
 # FreeRoute
 
-FreeRoute is a lightweight Android VPN client foundation with a minimal, live activity log.
+FreeRoute is a lightweight Android VPN client built with Kotlin, Jetpack Compose and sing-box/libbox, with a minimal activity log.
 
 ## Product goals
 
@@ -8,12 +8,12 @@ FreeRoute is a lightweight Android VPN client foundation with a minimal, live ac
 - Minimal UI: no banners, photos, or heavy visual assets.
 - Clear, timestamped activity events for every real operation.
 - Cloudflare Worker API for publishing public server metadata.
-- sing-box as the planned VPN engine, subject to its integration and license requirements.
+- sing-box 1.14.10 as the native VPN engine, integrated through Android's VpnService and libbox.
 - APK distribution; no account required.
 
 ## Current status
 
-The Cloudflare Worker and D1 catalogue are deployed with 403 public configurations across three allowlisted feeds. The Android app retrieves the catalogue automatically on launch. It is **not yet a working VPN client**: the native sing-box/libbox runtime and device-side tunnel tests still need to be implemented. The UI must never report a successful VPN connection unless the underlying engine confirms that the tunnel is up.
+The Cloudflare Worker and D1 catalogue are deployed with 403 public configurations across three allowlisted feeds. The Android app retrieves the catalogue automatically on launch. The app now includes the pinned sing-box 1.14.10 libbox runtime, Android VPN consent flow, foreground VpnService, TUN creation, socket protection and a share-link adapter for six protocol families. A successful libbox service start is reported as an active tunnel; it does not by itself prove the selected public server can reach the internet. Real-device routing, DNS, IPv6, network handoff and leak tests are still required before calling this release production-ready. Public configs may be dead or untrusted.
 
 See [Architecture](docs/ARCHITECTURE.md), [Activity events](docs/ACTIVITY-EVENTS.md), [Engine integration](docs/ENGINE-INTEGRATION.md), [Deployment](docs/DEPLOYMENT.md), and [Roadmap](docs/ROADMAP.md).
 
@@ -30,8 +30,8 @@ The Worker uses a dedicated D1 database and an hourly scheduled source refresh. 
 
 Open the project in Android Studio (JDK 17, Android SDK 35) and run the `app` configuration.
 
-A GitHub Actions workflow builds the debug APK on pushes and pull requests.
+A GitHub Actions workflow runs JVM unit tests and builds ABI-specific debug APKs (arm64-v8a and armeabi-v7a) on pushes and pull requests. The libbox dependency is large; the split APKs avoid shipping both native ABIs to each device.
 
 ## Security
 
-Public VPN configurations are untrusted input. Do not log full configuration URIs, UUIDs, passwords, private keys, or subscription URLs. Review the license and redistribution obligations of every bundled third-party component before shipping an APK.
+Public VPN configurations are untrusted input. Do not log full configuration URIs, UUIDs, passwords, private keys, or subscription URLs. This combined app is distributed under GPL-3.0 due to the libbox integration. See [LICENSE](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.md), and [engine integration](docs/ENGINE-INTEGRATION.md). The debug build is for testing and is not a production-signed release.
