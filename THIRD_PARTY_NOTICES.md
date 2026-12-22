@@ -5,7 +5,7 @@
 - Component: Android libbox distribution for sing-box
 - Version: 1.14.10
 - Upstream distribution: https://github.com/singbox-libbox/libbox-android
-- Upstream core: https://github.com/SagerNet/sing-box
+- Upstream core source tag: https://github.com/SagerNet/sing-box/tree/v1.14.10
 - License: GNU General Public License v3.0 (GPL-3.0)
 - Binary artifact: `libbox.aar`
 - SHA-256: `f5cc11c29327651560d78cb1d70d46625d9da042c72099148e97b1215eca0fa7`
