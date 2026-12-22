@@ -5,6 +5,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
 import android.net.IpPrefix
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -39,6 +42,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.net.InetAddress
+import java.util.concurrent.ConcurrentHashMap
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
@@ -80,6 +84,7 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
     private var tunDescriptor: ParcelFileDescriptor? = null
     private var activeConfig: String? = null
     private var directExitIp: String? = null
+    private val interfaceCallbacks = ConcurrentHashMap<InterfaceUpdateListener, ConnectivityManager.NetworkCallback>()
     @Volatile private var stopping = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -187,6 +192,7 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
 
     override fun onDestroy() {
         stopping = true
+        interfaceCallbacks.keys.toList().forEach { closeDefaultInterfaceMonitor(it) }
         runCatching { commandServer?.closeService() }
         runCatching { commandServer?.close() }
         runCatching { tunDescriptor?.close() }
@@ -205,7 +211,9 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
     override fun openTun(options: TunOptions): Int {
         check(VpnService.prepare(this) == null) { "Android VPN permission is not granted" }
         val builder = Builder().setSession("FreeRoute").setMtu(options.getMTU())
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            builder.setMetered(getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered)
+        }
 
         val ipv4Addresses = options.getInet4Address().toList()
         val ipv6Addresses = options.getInet6Address().toList()
@@ -267,12 +275,63 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
         setAndroidPackageNames(StringListIterator(emptyList()))
     }
 
-    override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {}
-    override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {}
+    override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
+        val manager = getSystemService(ConnectivityManager::class.java)
+        closeDefaultInterfaceMonitor(listener)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                updateDefaultInterface(manager, listener, network)
+            }
+
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                updateDefaultInterface(manager, listener, network)
+            }
+
+            override fun onLost(network: Network) {
+                listener.updateDefaultInterface("", 0, true, false)
+                listener.updateNetworkPath("none")
+                runCatching { commandServer?.resetNetwork() }
+            }
+        }
+        interfaceCallbacks[listener] = callback
+        runCatching {
+            manager.registerDefaultNetworkCallback(callback)
+            manager.activeNetwork?.let { updateDefaultInterface(manager, listener, it) }
+        }.onFailure {
+            Log.w(TAG, "Could not monitor default network", it)
+        }
+    }
+
+    override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
+        val callback = interfaceCallbacks.remove(listener) ?: return
+        runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(callback) }
+    }
+
+    private fun updateDefaultInterface(
+        manager: ConnectivityManager,
+        listener: InterfaceUpdateListener,
+        network: Network
+    ) {
+        val interfaceName = manager.getLinkProperties(network)?.interfaceName.orEmpty()
+        val interfaceIndex = runCatching {
+            java.net.NetworkInterface.getByName(interfaceName)?.index ?: 0
+        }.getOrDefault(0)
+        val capabilities = manager.getNetworkCapabilities(network)
+        val metered = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) != true
+        val path = when {
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "wifi"
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "cellular"
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "ethernet"
+            else -> "other"
+        }
+        listener.updateDefaultInterface(interfaceName, interfaceIndex, metered, false)
+        listener.updateNetworkPath(path)
+        runCatching { commandServer?.resetNetwork() }
+    }
     override fun getInterfaces(): NetworkInterfaceIterator {
         val interfaces = runCatching {
             java.net.NetworkInterface.getNetworkInterfaces().toList()
-                .filter { it.isUp && !it.isLoopback }
+                .filter { it.isUp && !it.isLoopback && !it.name.startsWith("tun", ignoreCase = true) }
                 .map { network ->
                     NetworkInterface().apply {
                         setIndex(network.index)
