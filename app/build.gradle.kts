@@ -10,8 +10,8 @@ android {
         applicationId = "app.freeroute"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = providers.environmentVariable("ANDROID_VERSION_CODE").orElse("1").get().toInt()
+        versionName = providers.environmentVariable("RELEASE_VERSION").orElse("0.1.0").get()
     }
     buildFeatures { compose = true; buildConfig = true }
     packaging {
