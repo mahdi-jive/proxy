@@ -131,6 +131,9 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
                 }
             }
 
+            publishEvent("CONNECTING", "در حال اعتبارسنجی کانفیگ با sing-box")
+            Libbox.checkConfig(config)
+
             val server = Libbox.newCommandServer(this, this)
             commandServer = server
             server.start()
