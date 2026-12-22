@@ -9,4 +9,4 @@ database_name = "freeroute-db"
 database_id = "85314a55-a585-4117-8c6a-fbb36f713beb"
 
 [triggers]
-crons = ["17 * * * *"]
+crons = ["*/15 * * * *"]
