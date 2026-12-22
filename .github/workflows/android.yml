@@ -26,8 +26,8 @@ jobs:
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Inspect pinned libbox API
         run: |
-          gradle :app:dependencies --configuration debugCompileClasspath
-          AAR="$(find ~/.gradle/caches/modules-2/files-2.1/com.github.singbox-libbox/libbox-android/1.14.10 -name '*.aar' | head -n 1)"
+          gradle :app:compileDebugKotlin || true
+          AAR="$(find ~/.gradle/caches -type f -iname '*libbox*.aar' | head -n 1)"
           test -n "$AAR"
           unzip -p "$AAR" classes.jar > /tmp/libbox-classes.jar
           jar tf /tmp/libbox-classes.jar | grep '^io/nekohasekai/libbox/' | grep -E '(Libbox|PlatformInterface|CommandServer|SetupOptions|OverrideOptions|TunOptions|NetworkInterface|ConnectionOwner|SystemProxyStatus|StringIterator|StringBox|WIFIState|Notification|Bridge|PlatformUser|ShellSession|DNSMode)' | head -n 100
