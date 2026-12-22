@@ -13,7 +13,10 @@ The Worker was deployed independently and does not modify the existing Movie Lib
 ### API checks
 
 - `GET /api/v1/health`: service health.
-- `GET /api/v1/servers?limit=100`: published configurations.
+- `GET /api/v1/servers?limit=500`: published configurations.
+- `GET /api/v1/quality/ping`: reports the source IP/country seen by Cloudflare for tunnel egress verification.
+- `GET /api/v1/quality/down?bytes=1000000`: bounded, uncacheable download payload (maximum 2 MB).
+- `POST /api/v1/quality/up?bytes=250000`: bounded upload sink (maximum 2 MB); no payloads or client IPs are persisted.
 
 ### Source policy
 
@@ -23,4 +26,4 @@ The upstream maintainer's own README warns that public server operators can obse
 
 ## Android
 
-The app uses the Cloudflare API base URL from the Gradle BuildConfig field. The current Android app retrieves and displays up to 500 catalogue entries automatically on launch. The VPN engine is not integrated yet, so the UI deliberately does not claim that a tunnel is connected or that speed/ping tests have completed.
+The app uses the Cloudflare API base URL from the Gradle BuildConfig field and retrieves up to 500 catalogue entries on launch. sing-box/libbox 1.14.10 is integrated through Android VpnService. The app validates generated configs, starts a foreground VPN service, creates the TUN interface, protects core sockets and monitors default-network changes. After startup, it compares the pre-connect and post-connect egress IP; only when the IP changes does it run HTTP RTT and bounded download/upload checks. The RTT is HTTP latency, not ICMP ping. Debug APKs are built separately for arm64-v8a and armeabi-v7a, with compressed native libraries. Physical-device validation, production signing and leak tests remain outstanding.
