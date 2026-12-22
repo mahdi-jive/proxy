@@ -317,7 +317,22 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
     // CommandServerHandler
     override fun serviceStop() {
         publishEvent("DISCONNECTED", "موتور VPN سرویس را متوقف کرد")
-        stopTunnel()
+        if (stopping) return
+        stopping = true
+        serviceScope.launch {
+            try {
+                runCatching { commandServer?.close() }
+            } finally {
+                commandServer = null
+                runCatching { tunDescriptor?.close() }
+                tunDescriptor = null
+                activeConfig = null
+                directExitIp = null
+                stopping = false
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+        }
     }
 
     override fun serviceReload() {
