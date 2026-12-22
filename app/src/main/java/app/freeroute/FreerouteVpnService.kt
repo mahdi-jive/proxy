@@ -344,7 +344,7 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
                         setType(Libbox.InterfaceTypeOther)
                         setDNSServer(StringListIterator(emptyList()))
                         setGateway(StringListIterator(emptyList()))
-                        setMetered(false)
+                        setMetered(getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered)
                     }
                 }
         }.getOrDefault(emptyList())
@@ -411,7 +411,9 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
     }
     override fun setSystemProxyEnabled(enabled: Boolean) {}
     override fun triggerNativeCrash() {}
-    override fun writeDebugMessage(message: String) { Log.d(TAG, message) }
+    override fun writeDebugMessage(message: String) {
+        // Do not mirror engine debug output: it may contain user configuration details.
+    }
     override fun connectSSHAgent(): Int = -1
 
     private data class EgressInfo(val clientIp: String, val country: String?, val elapsedMs: Double)
