@@ -47,15 +47,27 @@ object ServerProbe {
             val json = JSONObject(String(Base64.getDecoder().decode(padded), StandardCharsets.UTF_8))
             val host = json.optString("add")
             val port = json.optString("port").toIntOrNull()
-            require(host.isNotBlank() && port in 1..65535) { "VMess endpoint is invalid" }
+            require(host.isNotBlank() && port != null && port in 1..65535) { "VMess endpoint is invalid" }
             return host to port!!
         }
 
         val uri = URI(value)
-        val host = uri.host?.takeIf { it.isNotBlank() }
-            ?: throw IllegalArgumentException("Server host is missing")
-        val port = uri.port
+        var host = uri.host?.takeIf { it.isNotBlank() }
+        var port = uri.port
+        if (host == null && (scheme == "ss" || scheme == "shadowsocks")) {
+            val authority = uri.rawAuthority.orEmpty().substringBefore('@')
+            val normalized = authority.replace('-', '+').replace('_', '/')
+            val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
+            val decoded = runCatching { String(Base64.getDecoder().decode(padded), StandardCharsets.UTF_8) }.getOrNull()
+            val endpoint = decoded?.substringAfter('@', "")?.takeIf { it.isNotBlank() }
+            if (endpoint != null) {
+                val parsed = URI("ss://placeholder@$endpoint")
+                host = parsed.host
+                port = parsed.port
+            }
+        }
+        require(!host.isNullOrBlank()) { "Server host is missing" }
         require(port in 1..65535) { "Server port is invalid" }
-        return host to port
+        return host!! to port
     }
 }
