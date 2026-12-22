@@ -33,3 +33,14 @@ Cloudflare does not run the VPN tunnel. The Worker indexes public configs; the A
 - The API publishes configs sourced from a public upstream; it does not guarantee their safety, availability, legality, or performance.
 - Never add arbitrary URL ingestion; source URLs are checked against an explicit allowlist to prevent SSRF.
 - Full configuration URIs are returned only because the Android client needs them to connect. Never include them in logs.
+
+
+## VPN tunnel quality-test endpoints
+
+The Worker also exposes small, bounded endpoints used by the Android client after a VPN tunnel starts:
+
+- `GET /api/v1/quality/ping` — returns the source IP, country and Cloudflare colo observed by the Worker. The Android app compares this with the pre-connect IP to check whether its own traffic is actually routed through the VPN.
+- `GET /api/v1/quality/down?bytes=1000000` — returns an uncacheable random binary payload.
+- `POST /api/v1/quality/up?bytes=250000` — receives and discards a bounded binary payload.
+
+Download and upload are capped at 2 MB per request, require the exact byte count for upload, and do not write test payloads or client IPs to D1. These endpoints use the existing Cloudflare Worker and require no additional paid service.
