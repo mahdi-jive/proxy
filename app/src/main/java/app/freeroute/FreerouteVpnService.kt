@@ -427,6 +427,7 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
         connection.readTimeout = 5000
         connection.useCaches = false
         connection.setRequestProperty("Cache-Control", "no-cache")
+        connection.setRequestProperty("Connection", "close")
         try {
             if (connection.responseCode !in 200..299) return null
             val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -474,6 +475,7 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
             downloadConnection.connectTimeout = 10_000
             downloadConnection.readTimeout = 20_000
             downloadConnection.useCaches = false
+            downloadConnection.setRequestProperty("Connection", "close")
             val received = try {
                 check(downloadConnection.responseCode in 200..299) { "دانلود تستی ناموفق بود" }
                 downloadConnection.inputStream.use { input ->
@@ -506,6 +508,7 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
             uploadConnection.connectTimeout = 10_000
             uploadConnection.readTimeout = 20_000
             uploadConnection.setRequestProperty("Content-Type", "application/octet-stream")
+            uploadConnection.setRequestProperty("Connection", "close")
             uploadConnection.setFixedLengthStreamingMode(uploadBytes)
             val uploadResponse = try {
                 uploadConnection.outputStream.use { it.write(payload) }
