@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.system.OsConstants
 import android.util.Log
 import io.nekohasekai.libbox.AutoRedirectHandlerRef
 import io.nekohasekai.libbox.AutoRedirectSession
@@ -15,6 +16,8 @@ import io.nekohasekai.libbox.BridgeSession
 import io.nekohasekai.libbox.CommandServer
 import io.nekohasekai.libbox.CommandServerHandler
 import io.nekohasekai.libbox.ConnectionOwner
+import io.nekohasekai.libbox.DNSModeDisabled
+import io.nekohasekai.libbox.InterfaceTypeOther
 import io.nekohasekai.libbox.InterfaceUpdateListenerRef
 import io.nekohasekai.libbox.LocalDNSTransport
 import io.nekohasekai.libbox.NeighborUpdateListenerRef
@@ -54,6 +57,8 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
         private const val CHANNEL_ID = "freeroute-vpn"
         private const val NOTIFICATION_ID = 7001
         private const val TAG = "FreeRouteVpn"
+        private val setupLock = Any()
+        @Volatile private var setupCompleted = false
 
         fun sendConnect(context: android.content.Context, config: String) {
             val intent = Intent(context, FreerouteVpnService::class.java)
@@ -102,7 +107,9 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
             val working = getExternalFilesDir(null) ?: filesDir
             working.mkdirs()
             cacheDir.mkdirs()
-            setup(
+            if (!setupCompleted) synchronized(setupLock) {
+                if (!setupCompleted) {
+                    setup(
                 SetupOptions(
                     basePath = base.absolutePath,
                     workingPath = working.absolutePath,
@@ -121,7 +128,10 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
                     powerReportEnabled = false,
                     platformMetadata = "{\"app\":\"FreeRoute\",\"platform\":\"Android\"}"
                 )
-            )
+                    )
+                    setupCompleted = true
+                }
+            }
 
             val server = newCommandServer(this, this)
             commandServer = server
@@ -194,7 +204,7 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
         options.inet6Address.forEach { builder.addAddress(it.address, it.prefix) }
 
         if (options.autoRoute) {
-            if (options.dnsMode != 0) options.dnsServerAddress.forEach { builder.addDnsServer(it) }
+            if (options.dnsMode != DNSModeDisabled) options.dnsServerAddress.forEach { builder.addDnsServer(it) }
             builder.addRoute("0.0.0.0", 0)
             builder.addRoute("::", 0)
             options.includePackage.forEach { packageName ->
@@ -223,7 +233,27 @@ class FreerouteVpnService : VpnService(), PlatformInterface, CommandServerHandle
 
     override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListenerRef?) {}
     override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListenerRef?) { listener?.close() }
-    override fun getInterfaces(): List<NetworkInterface> = emptyList()
+    override fun getInterfaces(): List<NetworkInterface> =
+        runCatching {
+            java.net.NetworkInterface.getNetworkInterfaces().toList()
+                .filter { it.isUp && !it.isLoopback }
+                .map { network ->
+                    NetworkInterface(
+                        index = network.index,
+                        mtu = runCatching { network.mtu }.getOrDefault(0),
+                        name = network.name,
+                        addresses = network.interfaceAddresses.mapNotNull { item ->
+                            item.address?.hostAddress?.substringBefore('%')?.let { "$it/${item.networkPrefixLength}" }
+                        },
+                        flags = OsConstants.IFF_UP or OsConstants.IFF_RUNNING,
+                        type = InterfaceTypeOther,
+                        dnsServer = emptyList(),
+                        dnsSearchDomain = emptyList(),
+                        gateway = emptyList(),
+                        metered = false
+                    )
+                }
+        }.getOrDefault(emptyList())
     override fun underNetworkExtension(): Boolean = false
     override fun underAppStore(): Boolean = false
     override fun includeAllNetworks(): Boolean = false
