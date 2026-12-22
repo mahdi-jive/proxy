@@ -377,7 +377,7 @@ private fun FreeRouteApp() {
             }, actions = {
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.padding(end = 12.dp)) {
-                    Text(if (vpnState == "CONNECTED") "VPN فعال" else if (vpnState == "CONNECTING")
+                    Text(if (vpnState == "CONNECTED") "VPN فعال" else if (vpnState == "CONNECTING" || vpnState == "VERIFYING")
                         "در حال اتصال" else "VPN قطع است",
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), fontSize = 11.sp)
                 }
