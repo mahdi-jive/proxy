@@ -144,10 +144,14 @@ async function refreshSources(env) {
       const bytes = await readBounded(response, MAX_SOURCE_BYTES);
       const configs = parseSubscription(new TextDecoder().decode(bytes));
       const timestamp = new Date().toISOString();
+      // Keep each D1 batch below its 100-statement limit. Batching avoids
+      // hundreds of sequential round trips and lets the source status update
+      // complete within the Worker execution budget.
+      let batch = [];
       for (const uri of configs) {
         const digest = await hash(uri);
         const id = digest.slice(0, 32);
-        await env.DB.prepare(`
+        batch.push(env.DB.prepare(`
           INSERT INTO servers (
             id, config_hash, protocol, country_code, label, config_uri,
             is_published, priority, first_seen_at, last_seen_at, updated_at
@@ -160,14 +164,20 @@ async function refreshSources(env) {
             priority = MAX(servers.priority, excluded.priority),
             last_seen_at = excluded.last_seen_at,
             updated_at = excluded.updated_at
-        `).bind(id, digest, protocolOf(uri), countryCodeOf(uri), safeLabel(uri), uri, sourcePriority, timestamp, timestamp, timestamp).run();
+        `).bind(id, digest, protocolOf(uri), countryCodeOf(uri), safeLabel(uri), uri, sourcePriority, timestamp, timestamp, timestamp));
 
-        await env.DB.prepare(`
+        batch.push(env.DB.prepare(`
           INSERT INTO source_servers (source_id, server_id, first_seen_at, last_seen_at)
           VALUES (?, ?, ?, ?)
           ON CONFLICT(source_id, server_id) DO UPDATE SET last_seen_at = excluded.last_seen_at
-        `).bind(source.id, id, timestamp, timestamp).run();
+        `).bind(source.id, id, timestamp, timestamp));
+
+        if (batch.length >= 80) {
+          await env.DB.batch(batch);
+          batch = [];
+        }
       }
+      if (batch.length > 0) await env.DB.batch(batch);
       await env.DB.prepare("UPDATE sources SET last_fetched_at = ?, last_config_count = ?, last_error = ? WHERE id = ?")
         .bind(timestamp, configs.length, configs.length === 0 ? "no_supported_configs" : null, source.id).run();
     } catch (error) {
